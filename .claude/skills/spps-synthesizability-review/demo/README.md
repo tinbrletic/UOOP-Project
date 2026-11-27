@@ -7,6 +7,10 @@ The outputs shown are **real output, trimmed for length** — not illustrations.
 cd spps-synthesizability-review
 ```
 
+**Prefer it paced and narrated?** `bash demo/run_demo.sh --pause` runs all three modes
+live, waiting for Enter between sections. Speaker notes with timings and anticipated
+questions are in [`PRESENTATION.md`](PRESENTATION.md).
+
 ---
 
 ## 1. Self-test — does the rule set behave?

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Paced live demo of the SPPS synthesizability review skill.
+#
+#   bash demo/run_demo.sh                 # auto-paced, good for screen-share
+#   bash demo/run_demo.sh --pause         # waits for Enter between sections
+#   bash demo/run_demo.sh --labelled X.csv --label-column outcome
+#
+# Run from the skill directory. Needs Python 3.8+ and nothing else.
+# Mode 3 (calibration) needs a labelled dataset; it is skipped with a clear
+# message if none is found, so the demo never dies in front of an audience.
+
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$HERE" || exit 1
+
+PAUSE=0
+LABELLED=""
+LABELCOL=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pause)        PAUSE=1; shift ;;
+    --labelled)     LABELLED="${2:-}"; shift 2 ;;
+    --label-column) LABELCOL="${2:-}"; shift 2 ;;
+    *) echo "unknown option: $1"; exit 2 ;;
+  esac
+done
+
+PY="$(command -v python3 || command -v python)"
+if [ -z "$PY" ]; then echo "python3 not found"; exit 1; fi
+SCAN="scripts/scan_peptides.py"
+
+# Find a labelled dataset if the caller did not name one.
+if [ -z "$LABELLED" ]; then
+  for c in ../../../data/raw/peptide_baza.csv ../../../data/processed/peptide_features.csv; do
+    if [ -f "$c" ]; then LABELLED="$c"; break; fi
+  done
+  if [ -n "$LABELLED" ]; then
+    case "$LABELLED" in
+      *peptide_baza.csv)     LABELCOL="target_col" ;;
+      *peptide_features.csv) LABELCOL="targetcol" ;;
+    esac
+  fi
+fi
+
+hr()   { printf '\n\033[1;36m%s\033[0m\n' "────────────────────────────────────────────────────────────────────"; }
+head2(){ hr; printf '\033[1;36m  %s\033[0m\n' "$1"; printf '\033[0;36m  %s\033[0m\n' "$2"; hr; }
+say()  { printf '\033[0;33m  → %s\033[0m\n' "$1"; }
+cmd()  { printf '\n\033[1;32m$ %s\033[0m\n\n' "$*"; }
+wait_() { if [ "$PAUSE" = "1" ]; then printf '\n\033[2m   [Enter to continue]\033[0m'; read -r _; else sleep 2; fi; }
+
+clear 2>/dev/null || true
+head2 "SPPS SYNTHESIZABILITY REVIEW" "Finding what affects peptide synthesis in any given content"
+say "Three modes. Everything below is live — no recorded output."
+wait_
+
+# ─────────────────────────────── 1
+head2 "MODE 1 — Does the rule set behave?" "Run this on any new install, and after every rule change."
+say "Known-difficult sequences from the literature, plus benign controls."
+say "A difficult case that draws nothing, or a control that lights up, is a BUG."
+cmd "python3 $SCAN --selftest"
+"$PY" "$SCAN" --selftest 2>&1 | head -28
+say "Watch decaalanine (AAAAAAAAAA). It is THE canonical difficult sequence —"
+say "and it contains no residue from any hydrophobic set, so the standard"
+say "hydrophobic-run rule scores it zero. It fires here on backbone REGULARITY."
+wait_
+
+# ─────────────────────────────── 2
+head2 "MODE 2 — Screen sequences for liabilities" "Ten sequences chosen to exercise each rule family."
+cmd "python3 $SCAN demo/example.fasta"
+"$PY" "$SCAN" demo/example.fasta 2>&1 | sed -n '1,33p'
+say "Three groups, because they answer DIFFERENT questions:"
+say "  assembly difficulty  = will the chain build at all"
+say "  cumulative yield     = length; a separate mechanism, kept apart"
+say "  process liabilities  = discrete side reactions, each with a fix"
+wait_
+
+cmd "python3 $SCAN demo/example.fasta --top 2"
+"$PY" "$SCAN" demo/example.fasta --top 2 2>&1 | sed -n '/WORST/,$p' | head -22
+say "Positions and mechanisms, worst first — not a score."
+wait_
+
+# ─────────────────────────────── 3
+if [ -n "$LABELLED" ] && [ -f "$LABELLED" ]; then
+  head2 "MODE 3 — Calibrate on real labelled data" "The mode that matters. No effect sizes are hardcoded."
+  say "Dataset: $LABELLED"
+  cmd "python3 $SCAN $LABELLED --label-column $LABELCOL"
+  OUT="$("$PY" "$SCAN" "$LABELLED" --label-column "$LABELCOL" 2>&1)"
+
+  printf '%s\n' "$OUT" | sed -n '/^RULE /,/^power:/p' | head -14
+  say "Lift 3.19 is a real effect. Lift 0.58 fires MORE on successes — the label"
+  say "is MS-derived and basic residues ionise well, so that may be the detector."
+  say "UNTESTED means too few firing rows to show anything — not refuted."
+  wait_
+
+  printf '%s\n' "$OUT" | sed -n '/SEVERITY TIERS/,/^Set --min/p'
+  say "Severity is assigned from MECHANISM, so whether it ranks risk is empirical."
+  say "Here MEDIUM sits BELOW the base rate — it means unremarkable, not at risk."
+  wait_
+
+  printf '%s\n' "$OUT" | sed -n '/^WARNING: length/,/measuring something real/p' | head -24
+  say "THIS is the headline. Length looks like the strongest feature at AUC 0.639"
+  say "and carries NO information inside a homogeneous cohort — it was standing in"
+  say "for a sub-library. Hydrophobicity holds up. One is chemistry; one was not."
+  wait_
+else
+  head2 "MODE 3 — Calibrate on labelled data" "SKIPPED: no labelled dataset found."
+  say "Pass one explicitly to see this mode:"
+  say "  bash demo/run_demo.sh --labelled mydata.csv --label-column outcome"
+  say "It derives per-rule lift and per-feature AUC on your data, measures the"
+  say "severity tiers against the base rate, and runs a cohort check."
+  wait_
+fi
+
+# ─────────────────────────────── close
+head2 "WHAT TO TAKE AWAY" ""
+cat <<'TXT'
+  1. No hardcoded effect sizes. Predictive power belongs to a dataset and its
+     outcome definition, not to the chemistry. --label-column derives them.
+
+  2. Thresholds come from mechanism, not fitting. A rule that cannot be tested
+     on your data is reported as UNTESTED, never retuned until it fires.
+
+  3. Severity tiers are measured against the base rate, not asserted.
+
+  4. Weak results are classified: untested, degenerate, invisible to the
+     outcome measure, or refuted — in that order of likelihood.
+
+  5. Absence of a citation is the mark. 26 claims carry a verified page
+     reference; the rest say they do not.
+
+  Testing record, including where the tests were weak:
+    references/validation.md
+TXT
+hr

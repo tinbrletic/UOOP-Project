@@ -1,0 +1,255 @@
+# Presentation notes
+
+~12 minutes plus questions. Cut marks show what to drop for a 6-minute slot.
+
+**Before you start — read this, it decides whether the best moment works.**
+
+Run the demo **from the copy inside the project repo**, at
+`UOOP-Project/.claude/skills/spps-synthesizability-review/`:
+
+```bash
+cd UOOP-Project/.claude/skills/spps-synthesizability-review
+bash demo/run_demo.sh --pause
+```
+
+Mode 3 — the cohort check, the strongest thing you have — needs a **labelled dataset**. Run
+from the repo, the script finds `data/raw/peptide_baza.csv` automatically. Run from the
+standalone zip, there is no dataset and **Mode 3 skips with a message**. It degrades
+gracefully rather than erroring, but you lose the moment.
+
+If you must present from the zip, pass a labelled file explicitly:
+
+```bash
+bash demo/run_demo.sh --pause --labelled mydata.csv --label-column outcome
+```
+
+`--pause` waits for Enter between sections so you control the pace. **Do a full dry run once
+beforehand** — not to memorise it, but so nothing surprises you. Everything it shows is
+computed live; there is no recorded output.
+
+---
+
+## 1. The problem (90 s)
+
+> "A researcher picks up a new source on peptide synthesis — a paper, a vendor handbook, a
+> dataset someone published. Three things reliably go wrong.
+>
+> **First, the same mechanism has five names.** 'Difficult sequence', 'aggregation', 'poor
+> solvation', 'incomplete coupling', 'chain association' — one phenomenon, and you only
+> recognise it if you already know the vocabulary.
+>
+> **Second, 'synthesis success' is not one quantity.** A crude HPLC area fraction, an MS1
+> abundance ratio, a resin colour test and a UV deprotection-peak shape get pooled as if they
+> measured the same thing. They don't.
+>
+> **Third — and this is the one that bites — a strong-looking effect is often an artifact.**
+> Of the measurement, or of the dataset's structure, or of the lab it came from."
+
+**Say this plainly:** the skill is not a synthesis predictor. It is a method for reading
+sources critically, plus an instrument for checking sequence-level claims.
+
+---
+
+## 2. What it is (60 s)
+
+Four things an agent gets:
+
+- **A domain primer.** How SPPS works, and why failures are mostly loss of solvation rather
+  than unreactive bonds.
+- **A four-axis taxonomy** for classifying any claimed factor: sequence-intrinsic,
+  process/environment, **analytical/measurement**, provenance/operator.
+- **A workflow** that puts the outcome definition *first*, before reading for conclusions.
+- **A catalogue** of known factors with mechanisms, the vocabulary sources use, and page
+  citations where they could be verified.
+
+> "The one line worth remembering: **a claim is only as transferable as its weakest axis.** A
+> sequence rule validated on one instrument under one protocol is a claim about that protocol
+> too."
+
+**〔CUT FOR 6 MIN: skip the four-item list, say only the weakest-axis line.〕**
+
+---
+
+## 3. Live demo (5 min)
+
+`bash demo/run_demo.sh --pause`
+
+### Mode 1 — self-test (60 s)
+
+> "First thing on any install. It runs the rules against sequences the literature calls
+> difficult, plus benign controls. A difficult case that draws nothing, or a control that
+> lights up, is a bug."
+
+**Point at decaalanine.** `AAAAAAAAAA`:
+
+> "This is *the* canonical difficult sequence in the reference literature — it failed on
+> standard resin with β-structure and NMR line-broadening as evidence. And it contains **no
+> residue from any hydrophobic set**. The standard rule — longest run of Ile, Leu, Met, Val —
+> scores it **zero**.
+>
+> It fires here through a rule that encodes **backbone regularity** instead. I only know that
+> rule needs to exist because testing found the gap. I'll come back to that."
+
+### Mode 2 — screen sequences (90 s)
+
+> "Ten sequences, chosen to exercise each rule family. Findings split into three groups,
+> because they answer different questions: will the chain assemble at all; cumulative yield
+> loss from length, which is a *separate* mechanism; and discrete side reactions, each with a
+> known fix."
+
+**Then volunteer a weakness before anyone asks:**
+
+> "Notice diketopiperazine fires on 7 of 10. It triggers on glycine or proline anywhere in the
+> C-terminal dipeptide, which is common. High prevalence means low specificity — so it's a
+> protocol note, not a risk score. The tool doesn't pretend otherwise."
+
+### Mode 3 — calibrate on real data (2.5 min) ← **the moment**
+
+> "This is the mode that matters, and the reason the scanner ships **no hardcoded effect
+> sizes.** Predictive power belongs to a dataset and its outcome definition, not to the
+> chemistry. So it derives them for the data in front of you."
+
+**Three beats, in order. Don't rush the third.**
+
+**(a) Per-rule lift.**
+> "Lift 3.19 on the hydrophobic window — a real effect. Lift **0.58** on the arginine rule: it
+> fires *more often on successes*. That's not chemistry. This label is MS-derived, and basic
+> residues ionise well in positive-mode ESI, so the 'effect' is plausibly in the detector. And
+> the homopolymer rule shows lift 2.55 but fires on **3 of 1771 rows** — the tool marks it
+> **UNTESTED**, because it expects 0.4 failures. Untested is not refuted."
+
+**(b) Severity tiers.**
+> "Severity is assigned from mechanism, so whether it ranks *risk on your data* is an empirical
+> question. Here CRITICAL is 1.57× base rate, HIGH is 1.24× — and **MEDIUM is 0.81×, below
+> base.** MEDIUM means 'unremarkable', not 'at risk'. So the default threshold is HIGH, and the
+> tool prints this rather than quietly flagging 90% of sequences."
+
+**(c) The cohort check.** Let it land.
+> "Now the headline. Length looks like the strongest single feature — AUC **0.639**. The tool
+> notices that length-15 peptides are 58% of the rows and carry **87% of the failures**, so it
+> re-checks every feature inside that one cohort.
+>
+> Length goes to **0.500**. No information at all. It was standing in for a sub-library.
+>
+> Mean hydrophobicity goes from 0.734 to **0.740** — slightly *stronger*. One of those is
+> chemistry. The other was never a chemical signal, and the published paper this dataset comes
+> from reports length as its best single feature."
+
+**〔CUT FOR 6 MIN: show Mode 1 for 30 s and Mode 3(c) only. Skip Mode 2 entirely.〕**
+
+---
+
+## 4. How it was validated (3 min) — your strongest card
+
+> "Three rounds, each on a source the skill had not been built from. Each found real defects,
+> which were then fixed."
+
+| Round | Source | What it found |
+|---|---|---|
+| 1 | Houben-Weyl E22a–c, ~2500 pages | **16 defects.** Including that the hydrophobic-run rule scored decaalanine zero, and that the racemization list named the wrong residues — the measured data puts **Ser** highest, and Ser wasn't in my list at all |
+| 2 | A public ML codebase, **with a no-skill control** | The skill arm beat the control. Decisive finding: a curve the repo labelled "aggregation" is pure multiplicative yield loss — flat per-step ratio at every cycle |
+| 3 | A 2026 *Nature Chemistry* paper, **full skill vs trimmed skill** | The trimmed arm matched the full one, so I **cut 1,300 words** |
+
+**The honest framing — use it, it's the point:**
+
+> "Round 1 found that my racemization list came from *which residues get special protecting
+> groups in practice*, not from measured rates. That's a mistake you cannot see from inside.
+>
+> Round 3's paper **contradicts the skill's central claim.** I argue position beats
+> composition; it reports composition dominating, with 40 synthesised peptides behind it. I
+> recorded that as an **open question with the evidence on both sides**, not as a defeat and
+> not as something to dismiss.
+>
+> And `references/validation.md` records where each test was *weak*: my trimmed test file was
+> broken, I leaked three scoring criteria into both arms of Round 2, and two of three rounds
+> were n=1."
+
+> "That last part is deliberate. The failure mode for work like this is a document that only
+> records its successes."
+
+---
+
+## 5. Limits — say these before you're asked (60 s)
+
+- **Mechanistic flags, not calibrated probabilities.** Thresholds come from published
+  mechanism, not from fitting.
+- **The guidance wording was never pressure-tested.** The rules are validated against labelled
+  data; whether the *prose* binds under competing incentives is unmeasured.
+- **n=1 per arm** in two of three validation rounds.
+- **26 of ~46 catalogue claims carry a verified page citation.** The rest say they don't.
+  Absence of a reference is the mark — I didn't manufacture any.
+- **Evidence base skews short.** Therapeutic peptides run 30–40 residues; much of this
+  transfers only partly.
+
+---
+
+## Questions you should expect
+
+**"How do you know the rules are right?"**
+> For the most part I don't, and the tool says so. That's what calibration mode is for — it
+> derives lift on your data and marks a rule UNTESTED when the data can't exercise it. Two of
+> my own rules scored near chance on the one labelled set I had; both turned out to be
+> underpowered or degenerate on short peptides rather than wrong, and the output names which.
+
+**"Isn't this just a lookup table?"**
+> The catalogue is the smallest part of it. A strong model already knows that Asp-Gly causes
+> aspartimide — I tested that, and the no-skill control produced most of the catalogue's
+> side-reaction content unprompted. What it did *not* produce was the measurement axis: that
+> the aspartimide motif scores AUC 0.504 on this dataset because an MS1 abundance ratio
+> largely cannot see isobaric by-products. Absence of signal as evidence about the *assay*
+> rather than the chemistry — that's the method, and it's where the value is.
+
+**"Did you validate it?"**
+> Three rounds, documented including their flaws. Point at `references/validation.md`.
+
+**"MEDIUM below base rate — isn't that a bug?"**
+> It's a measurement. Severity comes from mechanism; whether a tier ranks risk on a given
+> dataset is empirical. The tool measures it and changes its own default threshold rather than
+> relabelling the rules to look better.
+
+**"That 2026 paper contradicts you. Is your skill wrong?"**
+> Partly, and it's recorded as an open question with both sides. Their shuffle experiment is
+> real work. But the aggregate hides a 95%/70% asymmetry — shuffling *created* aggregation 30%
+> of the time — there are no replicate syntheses to separate that from label noise, the effect
+> is ~9 points over an unstated baseline, and shuffling has *zero* power on low-complexity
+> sequences, so decaalanine is invisible to that design by construction. The defensible reading
+> is that composition carries more than the field assumed and order carries less, **but not
+> zero**, in one narrow scope.
+
+**"Why so few citations?"**
+> Because I only cited what I could verify. 26 claims carry a page reference that I checked
+> resolves — 18 of 18 verified programmatically. The rest are standard knowledge I couldn't
+> trace to a checked location, and they say so. A plausible-looking citation on an unchecked
+> claim is worse than an admitted gap: one fabricated reference discredits the real ones.
+
+**"Couldn't a model just do this without the skill?"**
+> Partly — and I measured it rather than guessing. In Round 2 a no-skill control matched the
+> skill arm on several findings. The skill arm won on the things that came from reading the
+> primary literature: separating aggregation from cumulative yield, stratifying before
+> believing a feature, and reading absence of signal as a statement about the assay.
+
+**"What would you do next?"**
+> Pressure-test the wording — that's the one methodological gap I know about and haven't
+> closed. Then repeat the two-arm tests with more than one run per arm, because n=1 can't
+> distinguish a real difference from agent variance.
+
+**"How does this relate to your ML project?"**
+> The skill was tested *against* the project, and found two critical defects in it: the
+> compositional feature columns were mislabelled — eight of nine held a different quantity
+> than their name — and the headline feature was a cohort artifact. Both are fixed, with a
+> 46,046-cell regression test proving the rebuild reproduces the original data.
+
+---
+
+## One-minute version, if the slot collapses
+
+> "It's a method plus an instrument for finding what affects peptide synthesis in any source,
+> and for checking whether the source's claims hold.
+>
+> The single demo: on a published dataset, chain length looks like the best predictor at AUC
+> 0.639. The tool notices one length accounts for 87% of the failures, re-checks inside that
+> cohort, and length drops to **0.500** — no information. Hydrophobicity holds at 0.740. One is
+> chemistry; the other was a sub-library indicator.
+>
+> It was tested three times on sources it wasn't built from. Each round found defects in it.
+> They're all written down, including where the tests themselves were weak."

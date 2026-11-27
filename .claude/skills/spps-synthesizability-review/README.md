@@ -65,8 +65,16 @@ python3 scripts/scan_peptides.py mydata.csv --label-column outcome
 python3 scripts/scan_peptides.py --selftest
 ```
 
-`--help` for all options. See [`demo/README.md`](demo/README.md) for a five-minute walkthrough
-with expected output.
+`--help` for all options.
+
+**To see it all at once**, including on your own labelled data:
+
+```bash
+bash demo/run_demo.sh --pause        # Enter advances; everything is computed live
+```
+
+See [`demo/README.md`](demo/README.md) for the written walkthrough, and
+[`demo/PRESENTATION.md`](demo/PRESENTATION.md) if you are presenting it.
 
 ## What's in here
 
@@ -78,7 +86,10 @@ with expected output.
 | `references/validation.md` | How the skill was tested, what the tests found, **and where they were weak** |
 | `references/worked-example.md` | A worked end-to-end review |
 | `scripts/scan_peptides.py` | The scanner: sequence screening, calibration, self-test |
-| `demo/` | Runnable walkthrough with example input |
+| `demo/README.md` | Five-minute walkthrough with real output |
+| `demo/run_demo.sh` | Paced live demo over all three modes (`--pause` for talks) |
+| `demo/PRESENTATION.md` | Speaker notes, timings, and anticipated questions |
+| `demo/example.fasta` | Ten sequences exercising each rule family |
 
 ## Design commitments
 
