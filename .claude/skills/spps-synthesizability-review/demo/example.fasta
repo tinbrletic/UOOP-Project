@@ -14,6 +14,8 @@ EAYDGRVLVPSGY
 QLLLLVDGKP
 >racem_and_DG  His and Cys present, Asp-Gly, C-terminal Pro
 TTAPAICHDGKAHFP
+>cterm_cys  TAT(47-57)-Cys: the one Fmoc-specific sequence hazard
+YGRKKRRQRRRC
 >benign_gly_ser  control: Gly/Ser rich, should stay quiet
 AGSGAGSGAK
 >benign_charged  control: fully charged, highly soluble

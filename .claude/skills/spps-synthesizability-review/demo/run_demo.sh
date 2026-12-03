@@ -50,7 +50,7 @@ wait_() { if [ "$PAUSE" = "1" ]; then printf '\n\033[2m   [Enter to continue]\03
 
 clear 2>/dev/null || true
 head2 "SPPS SYNTHESIZABILITY REVIEW" "Finding what affects peptide synthesis in any given content"
-say "Three modes. Everything below is live — no recorded output."
+say "Three modes, plus the strategy filter. Everything below is live — nothing recorded."
 wait_
 
 # ─────────────────────────────── 1
@@ -65,7 +65,7 @@ say "hydrophobic-run rule scores it zero. It fires here on backbone REGULARITY."
 wait_
 
 # ─────────────────────────────── 2
-head2 "MODE 2 — Screen sequences for liabilities" "Ten sequences chosen to exercise each rule family."
+head2 "MODE 2 — Screen sequences for liabilities" "Eleven sequences chosen to exercise each rule family."
 cmd "python3 $SCAN demo/example.fasta"
 "$PY" "$SCAN" demo/example.fasta 2>&1 | sed -n '1,33p'
 say "Three groups, because they answer DIFFERENT questions:"
@@ -77,6 +77,22 @@ wait_
 cmd "python3 $SCAN demo/example.fasta --top 2"
 "$PY" "$SCAN" demo/example.fasta --top 2 2>&1 | sed -n '/WORST/,$p' | head -22
 say "Positions and mechanisms, worst first — not a score."
+wait_
+
+# ─────────────────────────────── 2b
+head2 "MODE 2b — One strategy or both?" "Fmoc removes Nα with base; Boc with acid. A few rules care."
+cmd "python3 $SCAN demo/example.fasta --chemistry fmoc"
+"$PY" "$SCAN" demo/example.fasta --chemistry fmoc 2>&1 | sed -n '1,4p'
+say "\"withheld: none\" IS the research result. Classifying every entry against"
+say "the source's own chapter split showed almost every SEQUENCE liability is"
+say "strategy-independent. Mitigation and magnitude differ; risk does not."
+wait_
+
+cmd "python3 $SCAN demo/example.fasta --chemistry boc"
+"$PY" "$SCAN" demo/example.fasta --chemistry boc 2>&1 | sed -n '1,12p'
+say "Asymmetric: ONE Fmoc-exclusive sequence rule (C-terminal Cys, HW p748),"
+say "and ZERO Boc-exclusive ones — Boc's hazards are process-level, so the tool"
+say "names them and says no rule covers them instead of inventing some."
 wait_
 
 # ─────────────────────────────── 3
@@ -125,8 +141,9 @@ cat <<'TXT'
   4. Weak results are classified: untested, degenerate, invisible to the
      outcome measure, or refuted — in that order of likelihood.
 
-  5. Absence of a citation is the mark. 26 claims carry a verified page
-     reference; the rest say they do not.
+  5. Absence of a citation is the mark. 51 citation instances across 24 pages
+     and 9 chapter sections, each checked against the source; 2 claims are
+     tagged [uncited]. The rest say they carry none.
 
   Testing record, including where the tests were weak:
     references/validation.md

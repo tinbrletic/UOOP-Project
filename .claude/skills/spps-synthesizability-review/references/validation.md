@@ -119,6 +119,82 @@ liability/opportunity correction.
 
 ---
 
+## Round 4 — Classifying the catalogue by Nα-protection strategy
+
+Not an agent test. A research task: separate the factors that are specific to **Fmoc** SPPS
+from those that are not, and expose the split as an option rather than deleting anything.
+
+**Method.** Classify every catalogue entry against the source's own chapter structure rather
+than against memory. Houben-Weyl E22a §4.3.2.1 is the Boc/benzyl strategy (p729–739),
+§4.3.2.2 is Fmoc/tBu (p740–754), and §4.3.5.1 vs §4.3.5.2 split the cleavage routes
+(p814 vs p822). Section headings and the sentences themselves were re-extracted from the PDF
+and matched by regex, not recalled.
+
+### What it found about the chemistry
+
+**The result is mostly negative, and that is the finding.** Almost every *sequence-detectable*
+liability is strategy-independent. There is exactly **one** Fmoc-exclusive sequence rule
+(`side.cterm_cys`, base-catalysed elimination of a C-terminal Cys ester, p748 and p751) and
+**no** Boc-exclusive ones at all — Boc's distinctive hazards are process-level and invisible
+to a sequence scan, so the tool names them instead of inventing rules for them.
+
+A three-way split turned out to be the wrong shape. The sources grade some shared mechanisms
+by strategy without making them exclusive, which needed a fourth class, **Fmoc-aggravated**.
+The clearest instance, found only by reading the page rather than the heading:
+
+> "The problem is much more severe in Fmoc chemistry, where secondary amines are used to
+> deprotect the Fmoc group and cyclization-cleavage proceeds during the deprotection step."
+> — HW-E22a p728–729, on diketopiperazine formation
+
+Those rules stay active under every `--chemistry` setting. Filtering a hazard out because it
+is *worse elsewhere* would be a straightforward error.
+
+### Three citation defects found by re-reading rather than trusting the notes
+
+1. **Two section numbers were wrong.** The piperidine half-life data cited to §4.3.2.2.5 is
+   §4.3.2.2.4; the 440 nm monitoring claim cited to §4.3.2.2.6 sits in text spilling from
+   §4.3.2.2.5, so it now carries a page number and no section number.
+2. **One claim was demoted to `[uncited]`.** The catalogue asserted that secondary-amine
+   impurities in aged DMF cause *premature Fmoc removal*. Page 738 says DMF must be free of
+   dimethylamine for reliable **coupling**, and is in the Boc chapter. The stronger version is
+   not in the source and is now tagged as unverified.
+3. **One claim was correctly cited but under-attributed.** Trifluoroacetylation carried no
+   strategy note, though the source opens the sentence with "In Boc/Bzl syntheses". It is now
+   marked `[Boc only]` with the quotation.
+
+A fourth was checked and **survived**: the Kaiser-test false-negative caveat is cited to p737,
+inside the Boc chapter. The test detects a free primary amine and behaves the same under Fmoc,
+so the caveat transfers — but the provenance is now stated rather than implied.
+
+### Two defects in the tool, found by a test the self-test could not have caught
+
+Adding `--chemistry` introduced two bugs that `--selftest` passed and a sweep of exit codes
+passed:
+
+1. **`--format json --chemistry boc` emitted a document no parser would accept.** The
+   human-readable filter banner printed to stdout ahead of the JSON. Same for CSV.
+2. **Under `--chemistry any`, where nothing is filtered, the JSON still reported every
+   strategy-tagged rule as withheld** — a false statement in machine-readable output.
+
+Neither changes an exit code, and neither is a chemistry error, so no amount of rule
+self-testing would surface them. They are now covered by `scripts/test_scan.py`, which checks
+that stdout stays parseable, that the filter state reported matches the filter applied, and
+that no output line exceeds 100 characters — the last after a finding was found running to
+**445 characters on one unwrapped line**.
+
+**That test suite was itself verified by mutation.** Each of the three defects was
+reintroduced deliberately; the suite failed on all three (4, 2 and 1 checks respectively) and
+passed again on revert. A test suite that has never failed has not been tested.
+
+### The honest limitation of this round
+
+The classification rests on one reference work's chapter structure. A second source organised
+differently might assign a factor differently, and three of the Fmoc-specific entries
+(pseudoprolines, Hmb/Dmb backbone protection, Asp protecting-group alternatives) are
+Fmoc-associated by **era and convention** rather than by a mechanism that *requires* base
+deprotection. They are listed as Fmoc-specific because that is how the sources present them,
+which is a weaker claim than the C-terminal Cys case and should not be read as equivalent.
+
 ## What the testing does not establish
 
 - **n = 1 per arm in Rounds 2 and 3.** Agent-to-agent variance could account for the
@@ -139,8 +215,9 @@ Calibration measures its own severity tiers rather than assuming them. On a labe
 | worst tier | n | fail rate | vs base |
 |---|---|---|---|
 | CRITICAL | 73 | 0.205 | 1.57× |
-| HIGH | 843 | 0.163 | 1.24× |
-| MEDIUM | 682 | 0.106 | **0.81× — at or below base** |
+| HIGH | 851 | 0.165 | 1.26× |
+| MEDIUM | 674 | 0.102 | **0.78× — at or below base** |
+| LOW | 34 | 0.118 | **0.90× — at or below base** |
 | INFO | 139 | 0.029 | 0.22× |
 
 That MEDIUM sits below the base rate is why the default listing floor is HIGH, and why the

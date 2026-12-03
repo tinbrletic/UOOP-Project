@@ -58,6 +58,104 @@ to verify. Where a citation appears below, it was located in the text and confir
 
 ---
 
+## Which factors are Fmoc-specific?
+
+This catalogue covers SPPS generally. Most of it applies whichever Nα-protection strategy you
+use, but not all of it, and conflating them produces advice that is wrong for your chemistry.
+
+The two strategies differ in **how the Nα group comes off each cycle**:
+
+| | Nα removal, every cycle | Side chains | Final cleavage |
+|---|---|---|---|
+| **Fmoc/tBu** | **base** — 20% piperidine | tBu, Trt, Pbf, Boc | TFA |
+| **Boc/Bzl** | **acid** — TFA | benzyl-based | HF, TFMSA |
+
+### The honest finding: almost every *sequence* liability is strategy-independent
+
+Classifying the catalogue against the Houben-Weyl chapter structure — **§4.3.2.1 is the
+Boc/Bzl strategy (HW-E22a p729–739)** and **§4.3.2.2 is Fmoc/tBu (p740–754)** — gives a result
+worth stating plainly:
+
+> **What differs between the strategies is the mitigation and the magnitude, not whether the
+> sequence is at risk.** Aggregation, hydrophobic and homopolymer runs, pyroglutamate, Arg
+> δ-lactam, disulfide handling, oxidation and deamidation operate the same way in both. Only a
+> handful of mechanisms actually *name* piperidine or TFA.
+
+So a sequence flagged as difficult is difficult in either strategy. Treat the strategy axis as
+determining **what you do about it**, not **whether to worry**.
+
+### Fmoc-specific — the mechanism requires base-mediated Nα removal
+
+| Factor | Why it is Fmoc-only | Source |
+|---|---|---|
+| **C-terminal Cys β-elimination** | "A reaction **specific to C-terminal esters of Cys**… base-catalyzed elimination… formation of dehydroalanine, which is followed by **nucleophilic addition of piperidine** to the alkene" | HW-E22a p748, §4.3.2.2.7.1 |
+| **C-terminal Cys racemisation** | "promoted by **repetitive Fmoc removal**" — so it accumulates with cycle count, i.e. with chain length | HW-E22a p751, §4.3.2.2.7.5 |
+| **Multiple addition (+1 insertion)** | "can occur when the acylation conditions are **basic enough to lead to premature Fmoc removal** during [coupling]" | HW-E22a p750, §4.3.2.2.7.4 |
+| **Aspartimide, base route** | Driven by repeated **piperidine** exposure. Fmoc-specific in a second way: the chain is deprotected once per coupling, so an Asp installed early sits through every remaining cycle while one near the N-terminus sees almost none — a **positional** term with no acid-route equivalent | GPT p70 (bases: piperidine, DIEA, TEA) |
+| **Deprotection-regime levers** | Piperidine/DMF gives an Fmoc-removal half-life of **under 6 seconds**; the chapter tabulates conditions by base, most reactive first. Less polar solvents slow it | HW-E22a p746, §4.3.2.2.4 "Fmoc Removal" |
+| **Dibenzofulvene UV monitoring** | The released adduct forms a yellow anion read at **440 nm**; its disappearance marks completion. Dibenzofulvene *is* the Fmoc by-product, so the diagnostic cannot exist in Boc chemistry | HW-E22a p747 |
+| **Asp PG alternatives** OMpe, OEpe, OPhp, OBno | Alternatives to OtBu, i.e. Fmoc-era side-chain protection | `vendor` |
+| **Hmb/Dmb backbone protection, pseudoprolines** | Discussed as Fmoc tools; coupling onto Hmb is the Fmoc chapter's own caveat | HW-E22a p750; HW-E22b p64 |
+| **Acid-labile resins** Wang, Rink amide, CTC, HMFS | TFA-cleavable, so compatible with base Nα removal | `textbook` |
+
+### Fmoc-**aggravated** — same mechanism, worse in Fmoc
+
+A three-way split (Fmoc / Boc / independent) is not quite enough, because the source grades
+at least one shared mechanism explicitly:
+
+> "The problem is **much more severe in Fmoc chemistry**, where secondary amines are used to
+> deprotect the Fmoc group and cyclization-cleavage proceeds during the deprotection step."
+> — HW-E22a p728–729, on **piperazine-2,5-dione (DKP)** formation
+
+DKP happens in both strategies, so it is not Fmoc-specific and the scanner keeps it under
+every setting. But in Fmoc chemistry the cleavage runs *during* each deprotection step, which
+is why the mitigations are Fmoc-shaped: 2-chlorotrityl resin, 1% DBU in place of prolonged
+piperidine, or adding residues 2 and 3 as a preformed dipeptide (p729). Aspartimide via the
+base route behaves the same way — shared motif, Fmoc-shaped magnitude and fix.
+
+**This is the class to expect most often.** When a source grades a hazard by strategy it is
+almost always grading *magnitude*, not existence. Record the grading; do not promote it into
+an exclusivity claim.
+
+### Boc-specific — and none of it is visible to a sequence scan
+
+| Factor | Why it is Boc-only | Source |
+|---|---|---|
+| **Trifluoroacetylation** | "**In Boc/Bzl syntheses**, if TFA is used for deprotection and is not totally removed from the resin, it can be activated by diimide coupling agents and form a stable trifluoroacetylated chain which can grow no further." Quaternary ammonium groups formed on chloromethyl resins "bind TFA strongly and **may** be a cause of trifluoroacetylation" — the source hedges, so this catalogue does too. In Fmoc chemistry TFA appears only at final cleavage, after the chain is finished | HW-E22a p729, verbatim |
+| **Aspartimide, acid route** | Driven by HF, TFMSA, 6N HCl — Boc/Bzl cleavage reagents | GPT p70 |
+| **HF/TFMSA cleavage side reactions** | §4.3.5.1 "Cleavage after Boc/Bzl" runs from p814 and its procedures are HF, TfOH, TMSOTf, TMSBr, BBr₃. Fmoc/tBu has its own cleavage section, §4.3.5.2 from p822, which is TFA-based | HW-E22a p814–822 vs p822–824 |
+| **HF-cleavable resins** MBHA, PAM | Require the Boc cleavage route | `textbook` |
+
+**All four are process-level.** No sequence feature predicts them, so the scanner has no
+Boc-exclusive rules and says so rather than inventing them.
+
+### A provenance caveat on two entries
+
+The **Kaiser/ninhydrin test** material cited at HW-E22a p736–737 sits inside §4.3.2.1 — the
+**Boc chapter**. The test itself detects a free primary amine and works identically in Fmoc
+work, so the false-negative caveat transfers; but the protocol as cited is Boc-chapter
+material, and p738's DMF-purity section is likewise Boc-chapter. The claim sometimes made that
+secondary-amine impurities in aged DMF cause *premature Fmoc removal* is **not** what p738
+says — p738 requires DMF free of dimethylamine for *coupling*. Treat the premature-deprotection
+version as `[uncited]`.
+
+### Selecting a strategy
+
+```bash
+python3 scripts/scan_peptides.py <file> --chemistry fmoc    # withhold Boc-only rules
+python3 scripts/scan_peptides.py <file> --chemistry boc     # withhold Fmoc-only rules
+python3 scripts/scan_peptides.py <file>                     # 'any' (default): everything
+```
+
+The filter **reports what it withheld** rather than silently narrowing the output, and under
+`--chemistry boc` it names the four process-level Boc hazards above, since no rule covers them.
+
+Default is `any` deliberately: a withheld rule you did not ask about is worse than a tagged
+superset. Entries below are **unmarked when strategy-independent** — the same convention as
+citations, where the exception carries the mark.
+
+---
+
 ## Axis 1 — Sequence-intrinsic factors
 
 > ### 1.0 The protected residue, not the residue, is the unit
@@ -277,6 +375,13 @@ sequences promotes cyclisation to a succinimide, which then opens to a family of
 including the β-peptide and the epimer — reported as up to nine distinct species. Risk
 depends strongly on the residue **following** Asp. Graded table below from GPT p70. (`vendor`, `primary`)
 
+**Two routes, and only one is Fmoc's.** GPT p70 lists promoters of both: bases (piperidine,
+DIEA, TEA) and acids (HF, TFMSA, 6N HCl, TFA). The **base route** `[Fmoc]` is driven by
+repeated piperidine exposure, so it has a **positional** term — an Asp installed early sits
+through every remaining deprotection cycle, one near the N-terminus through almost none. The
+**acid route** `[Boc]` runs on the HF/TFMSA cleavage reagents and has no such gradient. The
+motif is at risk either way; the mitigation differs.
+
 **Vocabulary.** "aspartimide", "succinimide", "α/β-peptide", "piperidide", "[M+67]",
 "base-mediated side reaction".
 
@@ -322,6 +427,14 @@ forming a six-membered ring and **cleaving the peptide off the resin** — an ou
 an impurity. Occurs mainly during deprotection of the second residue. Accelerated when the
 two residues can adopt a cis arrangement. (`vendor`, `textbook`; GPT p63)
 
+**Graded by strategy, and this is the clearest such grading in the sources.** `[Fmoc-aggravated]`
+— the mechanism exists in both strategies, but "the problem is **much more severe in Fmoc
+chemistry**, where secondary amines are used to deprotect the Fmoc group and
+cyclization-cleavage proceeds during the deprotection step" (HW-E22a p728–729). In Boc work it
+is contained by keeping the neutralisation step brief and adding the carbodiimide before the
+Boc amino acid; in Fmoc work the loss happens inside a step you cannot skip. Keep the rule
+under every chemistry setting; read the severity as higher when the source is Fmoc.
+
 **Vocabulary.** "diketopiperazine", "DKP", "2,5-diketopiperazine", "chain loss from resin",
 "first-cycle loss".
 
@@ -331,7 +444,9 @@ C-terminal dipeptide (GPT p63). → `side.diketopiperazine`
 
 **Mitigations.** 2-chlorotrityl (CTC) resin when Pro is C-terminal (steric block); shorter
 deprotection; HOBt or Oxyma added to the piperidine; carbodiimide coupling to avoid tertiary
-base.
+base. Fmoc-specific options from HW-E22a p729: **1% DBU**, which removes Fmoc rapidly and
+"does not catalyze piperazine-2,5-dione formation", and adding residues **2 and 3 as a
+preformed dipeptide** so the vulnerable dipeptide stage never exists.
 
 ### 1.4 Racemization / epimerisation
 
@@ -397,9 +512,9 @@ His).
 | **Disulfide strategy** | ≥2 Cys requires orthogonal protection and a defined oxidation order | Cys count ≥ 2 | `side.disulfide` |
 | **Oxidation** | Met, Trp, Cys are oxidation-sensitive; drives cleavage-cocktail scavenger choice | Met/Trp/Cys present | `side.oxidation` |
 | **Deamidation** | Asn-Gly/Asn-Ser are motif hotspots, but deamidation is also **positional**: the same Gln has been reported to deamidate at 3 residues from the C-terminus and *not* at 3 from the N-terminus. A C-terminal Asx-α-amide is especially susceptible. Primarily a **storage/stability** liability rather than an SPPS one — but it is the cleanest published demonstration of *localisation beating composition*, so record it whichever axis it sits on | Asn-Gly/Asn-Ser motif; Asn/Gln within 3 of the C-terminus | `stability.deamidation`, `stability.deamidation_cterm` |
-| **β-elimination at a C-terminal Cys ester** | Eliminates to dehydroalanine, which then forms a piperidine adduct. A **residue × position × protecting-group** interaction: virtually avoided with Trt side-chain protection, *not* avoided with Acm. The same C-terminal Cys ester also racemizes cumulatively with the number of Fmoc-removal cycles, so risk scales with chain length | Cys at the C-terminus | — |
+| **β-elimination at a C-terminal Cys ester** `[Fmoc only]` | Base-catalysed, so it needs piperidine Nα-removal (HW-E22a p748, §4.3.2.2.7.1 — "a reaction specific to C-terminal esters of Cys"). Eliminates to dehydroalanine, which then forms a piperidine adduct. A **residue × position × protecting-group** interaction: virtually avoided with Trt side-chain protection, *not* avoided with Acm. The same C-terminal Cys ester also racemizes cumulatively with the number of Fmoc-removal cycles, so risk scales with chain length (p751) | Cys at the C-terminus | `side.cterm_cys` |
 | **Dehydration of Gln and Asn** | Prolonged *activation* dehydrates the side-chain amide to a nitrile. Practical consequence: **recouple rather than extend coupling time** — which cuts directly against extended coupling as the default lever for difficult positions | Gln/Asn present, with long activation | — |
-| **Multiple addition (double insertion)** | Premature Fmoc removal *during* coupling — e.g. excess base with TBTU/DIPEA — inserts the same residue twice, giving a **+1-residue** by-product. The deletion/truncation vocabulary does not cover insertion; look for it explicitly | Needs process metadata | — |
+| **Multiple addition (double insertion)** `[Fmoc only]` | Premature Fmoc removal *during* coupling — e.g. excess base with TBTU/DIPEA — inserts the same residue twice, giving a **+1-residue** by-product. The deletion/truncation vocabulary does not cover insertion; look for it explicitly | Needs process metadata | — |
 | **Steric hindrance** | α,α-disubstituted residues (e.g. Aib) and N-methylated residues couple slowly; vendor data show crude purity roughly doubling when coupling time is extended at the hindered position | Non-standard residues; β-branched runs | `agg.beta_branched_run` |
 
 ### 1.6 Deletion vs truncation vs insertion — distinctions sources blur
@@ -426,7 +541,7 @@ synthesis — but have unrelated causes, so no single check covers them.
 |---|---|---|
 | **Guanidination** | Excess uronium/aminium reagent (e.g. HATU) relative to amino acid guanidinates the free N-terminal amine. Fixed by stoichiometry (reagent slightly sub-stoichiometric) or pre-activation — though pre-activation raises racemization | No — a stoichiometry failure |
 | **Pyroglutamate** | N-terminal Gln cyclises and stops chain growth | **Yes** |
-| **Trifluoroacetylation** | Residual TFA activated by diimide acetylates the N-terminus, giving a stable trifluoroacetylated chain. Quaternary ammonium groups on chloromethyl resins bind TFA strongly and make this worse | No — a reagent/resin-history failure |
+| **Trifluoroacetylation** `[Boc only]` | **"In Boc/Bzl syntheses"** (HW-E22a p729, the source's own words) residual TFA from Nα-deprotection is activated by diimide coupling agents and caps the chain irreversibly. Quaternary ammonium groups on chloromethyl resins bind TFA strongly and make this worse. **Not an Fmoc hazard:** in Fmoc chemistry TFA appears only at final cleavage, when the chain is already complete | No — a reagent/resin-history failure |
 | **Diketopiperazine** | Not a cap but a loss: the chain is cleaved off the resin entirely | **Yes** (C-terminal dipeptide) |
 
 > **This family is why the standing advice "a failure label usually means low crude purity,
@@ -465,7 +580,7 @@ reviewing, **record which of these the source states and which it omits.**
 | **Resin loading** | Lower loading increases inter-chain spacing and reduces aggregation. A frequently decisive variable | mmol/g |
 | **Coupling reagent** | Carbodiimide (DIC + HOBt/Oxyma), aminium/uronium (HBTU, HATU, HCTU, COMU), phosphonium (PyBOP, PyOxim) differ in efficiency, racemization suppression and guanidination risk | Reagent, equivalents |
 | **Base** | DIPEA, NMM, 2,4,6-collidine — directly modulates racemization and aspartimide | Identity, equivalents |
-| **Solvent** | DMF, NMP, DCM, DMSO and mixtures. Affects solvation and aspartimide rate. Secondary-amine impurities in aged DMF cause premature deprotection — a documented cause of irreproducibility | Solvent, grade, additives |
+| **Solvent** | DMF, NMP, DCM, DMSO and mixtures. Affects solvation and aspartimide rate. Aged DMF must be free of dimethylamine for reliable *coupling* (HW-E22a p738, a Boc-chapter section). The stronger claim that these impurities cause premature **Fmoc** removal is `[uncited]` — p738 does not say it | Solvent, grade, additives |
 | **Temperature / microwave** | Speeds coupling and can overcome aggregation, but increases racemization, aspartimide and Arg lactam | Temperature, heating method |
 | **Coupling time, excess, double coupling** | Usually described as *the* lever for difficult positions, and vendor data do show large crude-purity gains at hindered residues. But **two findings cut against it**: prolonged activation dehydrates Gln and Asn (recouple instead of extending), and one 33-laboratory study found **no correlation between coupling time and percent correct product**. Treat "we extended the coupling" as a claim to check, not a fix to assume | Time, equivalents, single/double |
 | **Resin swelling** | Measured, quantitative, and underused. Poor swelling is "a cause or an indication of poor couplings". Note the counter-intuitive direction: **DMF swelling falls as temperature rises** for several resins while DMSO/toluene rises — so DMF is a poor choice for hot SPPS for a measurable reason | mL/100 mg, at the working temperature |
@@ -491,7 +606,7 @@ reviewing, **record which of these the source states and which it omits.**
 | **Crude HPLC purity (UV)** | Fraction of UV absorbance under the target peak | Detector response is not uniform across species; co-elution of close analogues (deletions, epimers) inflates apparent purity |
 | **MS peak abundance ratio** | Target-matching m/z intensity over total | **Ionisation efficiency is strongly sequence-dependent** — basic residues (H, K, R) ionise well in positive ESI and inflate apparent purity. Isobaric by-products are invisible |
 | **Isolated yield** | Mass recovered after purification | Confounds synthesis quality with purification losses and operator effort |
-| **Resin colour tests** (Kaiser/ninhydrin, chloranil) | Free amine present after coupling | **Gives false negatives under aggregation or steric hindrance** (HW-E22a p737, §4.3.2.1.3.1) — i.e. blind in exactly the difficult sequences the difficult-sequence protocols are for. Inapplicable to N-terminal secondary amines (Pro → isatin/chloranil). N-terminal Asn/Asp/Ser give a brown colour that confounds the read. Bead colour read by eye |
+| **Resin colour tests** (Kaiser/ninhydrin, chloranil) | Free amine present after coupling | **Gives false negatives under aggregation or steric hindrance** (HW-E22a p737, §4.3.2.1.3.1 — a section inside the **Boc** chapter; the test detects a free primary amine and behaves the same in Fmoc work, so the caveat transfers, but the protocol as cited is Boc-chapter material) — i.e. blind in exactly the difficult sequences the difficult-sequence protocols are for. Inapplicable to N-terminal secondary amines (Pro → isatin/chloranil). N-terminal Asn/Asp/Ser give a brown colour that confounds the read. Bead colour read by eye |
 | **Quantitative Fmoc release** | Per-cycle deprotection efficiency | The right measurement in principle, and the reference literature records that it was **attempted and abandoned** for insufficient accuracy. So the multiplicative-yield argument that motivates the whole field is, in that source, unmeasured |
 | **Dibenzofulvene release peak shape** | Qualitative read of deprotection kinetics in continuous-flow UV | A sharp peak means rapid release; "a broad peak with extending tail is associated with the onset of aggregation problems within the matrix" (HW-E22a p747). A free, live, *qualitative* diagnostic — distinct from quantitative Fmoc release and much more available |
 | **Resin shrinkage, observed** | Visible contraction of the peptide-resin during synthesis | A zero-cost live indicator of chain association. Explicitly reported alongside β-structure formation and NMR line-broadening |

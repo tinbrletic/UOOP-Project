@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import textwrap
 from collections import Counter, OrderedDict
 
 STANDARD_AA = set("ACDEFGHIKLMNPQRSTVWY")
@@ -103,6 +104,7 @@ RULE_CATEGORY = {
     'side.racemization':      'PROCESS',
     'side.arg_lactam':        'PROCESS',
     'side.disulfide':         'PROCESS',
+    'side.cterm_cys':         'PROCESS',
     'stability.deamidation':  'PROCESS',
     'stability.deamidation_cterm': 'PROCESS',
     'seq.nonstandard':        'DATA',
@@ -119,6 +121,9 @@ SELFTEST = [
     ('VQLLLLIDYING', 'contrived: long aliphatic run inside the collapse zone'),
     ('HAEGTFTSDVSSYLEGQAAKEFIAWLVKGR', 'a 30-mer with a C-terminal hydrophobic stretch'),
     ('QLLLLVDGKP', 'contrived: N-terminal Gln, Asp-Gly, C-terminal Pro, hydrophobic run'),
+    ('YGRKKRRQRRRC', 'TAT(47-57) with a C-terminal Cys for conjugation - a very common '
+                     'construct, and the one Fmoc-SPECIFIC sequence hazard: base-catalysed '
+                     'elimination of the C-terminal Cys ester'),
     ('AGSGAGSGAK', 'benign control - Gly/Ser rich, should stay quiet'),
     ('EEKKEEKKEEKK', 'benign control - charged, highly soluble, should stay quiet'),
 ]
@@ -126,6 +131,55 @@ SELFTEST = [
 
 def rule_category(rule):
     return RULE_CATEGORY.get(rule, 'PROCESS')
+
+
+# Which Nalpha-protection strategy a rule belongs to.
+#
+#   'any'   the mechanism does not depend on how the Nalpha group is removed
+#   'fmoc'  the mechanism REQUIRES base-mediated Fmoc removal (piperidine)
+#   'boc'   the mechanism requires acid-mediated Boc removal (TFA each cycle)
+#
+# The honest finding from classifying these: almost every SEQUENCE-detectable
+# liability is strategy-independent. What differs between Fmoc/tBu and Boc/Bzl is the
+# MITIGATION and the MAGNITUDE, not whether the sequence is at risk. Only the rules
+# below carry a mechanism that names piperidine or TFA, and there are no Boc-exclusive
+# sequence rules at all -- Boc's own hazards (trifluoroacetylation from residual TFA,
+# the HF/TFMSA cleavage route to aspartimide) are process-level and invisible to a
+# sequence scan. See references/factor-catalogue.md, "Which factors are Fmoc-specific".
+RULE_CHEMISTRY = {
+    'side.cterm_cys':   'fmoc',   # piperidine adds to the dehydroalanine; racemisation
+                                  # is promoted by REPETITIVE Fmoc removal (HW-E22a
+                                  # p748 and p751, sections 4.3.2.2.7.1 and .7.5)
+}
+
+# Deliberately NOT in the map above: rules the sources grade by strategy but which exist
+# in both. Filtering these on --chemistry would hide a real hazard.
+#
+#   side.diketopiperazine  "much more severe in Fmoc chemistry, where secondary amines
+#                          are used to deprotect the Fmoc group and cyclization-cleavage
+#                          proceeds during the deprotection step" (HW-E22a p728-729)
+#   side.aspartimide       base route (piperidine) vs acid route (HF/TFMSA) - GPT p70
+#                          lists promoters of both; the motif is at risk either way
+#
+# A grading is a statement about MAGNITUDE, not existence. It belongs in the finding
+# text and the catalogue, not in a filter.
+
+
+def rule_chemistry(rule):
+    return RULE_CHEMISTRY.get(rule, 'any')
+
+
+# Set from --chemistry. Findings whose rule does not apply to the selected strategy are
+# withheld, and the report says how many were withheld rather than hiding the filter.
+ACTIVE_CHEMISTRY = 'any'
+
+BOC_PROCESS_ONLY = [
+    "trifluoroacetylation: residual TFA from Nalpha-deprotection is activated by diimide "
+    "reagents and caps the chain irreversibly; quaternary ammonium groups on chloromethyl "
+    "resins bind TFA strongly and make it worse",
+    "aspartimide via the ACID route (HF, TFMSA, 6N HCl) rather than the base route",
+    "HF / TFMSA final cleavage and its own side reactions",
+]
 
 
 class Finding:
@@ -327,15 +381,27 @@ def check_side_reactions(seq):
     n = len(seq)
 
     # Aspartimide: Asp-Xaa, graded by the following residue.
+    #
+    # In Fmoc chemistry the driver is CUMULATIVE base exposure: the chain is deprotected
+    # once per coupling, so an Asp installed early (near the C-terminal anchor) sits through
+    # every remaining piperidine cycle, while one near the N-terminus sees almost none.
+    # Chains are built C-to-N, so residue i is installed at cycle i and thereafter sees
+    # (n - i) further deprotections. That positional term is Fmoc-specific; the acid route
+    # in Boc chemistry has no equivalent per-cycle accumulation.
     for i in range(n - 1):
         if seq[i] == 'D':
             nxt = seq[i + 1]
             if nxt in ASPARTIMIDE:
                 sev, mark = ASPARTIMIDE[nxt]
+                cycles = n - (i + 1)
                 f.append(Finding('side.aspartimide', sev,
-                                 'Asp-%s at position %d (sensitivity %s). Repeated piperidine '
-                                 'exposure drives aspartimide formation and its by-products.'
-                                 % (nxt, i + 1, mark), [i + 1]))
+                                 'Asp-%s at position %d (sensitivity %s). Cumulative '
+                                 'piperidine exposure %s: this Asp sits through ~%d further '
+                                 'Fmoc-removal cycles out of %d.'
+                                 % (nxt, i + 1, mark,
+                                    'HIGH' if cycles >= n * 0.6 else 'moderate',
+                                    cycles, n - 1),
+                                 [i + 1]))
 
     # Pyroglutamate from N-terminal Gln.
     if seq and seq[0] == 'Q':
@@ -350,9 +416,12 @@ def check_side_reactions(seq):
         c1, c2 = seq[-1], seq[-2]
         if c1 == 'P' or c2 == 'P':
             f.append(Finding('side.diketopiperazine', 'HIGH',
-                             'Pro at C-terminal position %d. DKP formation cleaves the peptide '
-                             'from the resin during Fmoc removal; 2-chlorotrityl resin is the '
-                             'standard mitigation.' % (n if c1 == 'P' else n - 1),
+                             'Pro at C-terminal position %d. DKP cyclisation cleaves the '
+                             'chain off the resin - a loss, not an impurity. Occurs in both '
+                             'strategies but "much more severe in Fmoc chemistry" (HW-E22a '
+                             'p728-729), where it runs inside the deprotection step itself. '
+                             'Use 2-chlorotrityl resin; see catalogue 1.3 for alternatives.'
+                             % (n if c1 == 'P' else n - 1),
                              [n if c1 == 'P' else n - 1]))
         elif 'G' in (c1, c2):
             f.append(Finding('side.diketopiperazine', 'MEDIUM',
@@ -380,6 +449,23 @@ def check_side_reactions(seq):
     elif rpos:
         f.append(Finding('side.arg_lactam', 'INFO',
                          'Arg at position %d; watch for des-Arg deletion.' % rpos[0], rpos))
+
+    # C-terminal Cys ester: two Fmoc-specific hazards on the same residue, both reported
+    # in the Fmoc chapter of the reference literature and both driven by piperidine.
+    #   (1) base-catalysed elimination of the protected sulfhydryl gives dehydroalanine,
+    #       which then adds piperidine -- a reaction "specific to C-terminal esters of Cys"
+    #   (2) racemisation of that Cys is "promoted by repetitive Fmoc removal", so the risk
+    #       accumulates with the number of cycles, i.e. with chain length
+    # Trt side-chain protection largely avoids (1); Acm does not.
+    if n and seq[-1] == 'C':
+        f.append(Finding('side.cterm_cys', 'HIGH' if n >= 12 else 'MEDIUM',
+                         'Cys at the C-terminus (position %d), anchored as an ester. Two '
+                         'Fmoc-specific hazards: base-catalysed elimination to '
+                         'dehydroalanine followed by piperidine addition, and racemisation '
+                         'promoted by REPETITIVE Fmoc removal - so risk grows with the ~%d '
+                         'deprotection cycles this residue will see. Trt side-chain '
+                         'protection largely avoids the elimination; Acm does not. Consider '
+                         'anchoring through the side chain instead.' % (n, n - 1), [n]))
 
     # Cys pairs: disulfide strategy needed.
     cpos = [i + 1 for i, a in enumerate(seq) if a == 'C']
@@ -423,6 +509,10 @@ def scan_sequence(seq):
         return seq, findings
     findings += check_aggregation(seq)
     findings += check_side_reactions(seq)
+    # Chemistry filter. Applied here so scan, calibration and selftest all respect it.
+    if ACTIVE_CHEMISTRY != 'any':
+        findings = [f for f in findings
+                    if rule_chemistry(f.rule) in ('any', ACTIVE_CHEMISTRY)]
     findings.sort(key=lambda f: -SEV_ORDER[f.severity])
     return seq, findings
 
@@ -846,6 +936,18 @@ def load_pairs(path, seq_column, label_column, sep=None):
 
 # ---------------------------------------------------------------- report
 
+def _wrap_finding(severity, message, width=88, lead='  '):
+    """Render one finding as '  [HIGH    ] text', wrapped to a hanging indent.
+
+    Findings carry mechanism, citation and mitigation, so some run past 400
+    characters. Printed raw, each is a single unreadable line in any terminal.
+    """
+    head = '%s[%-8s] ' % (lead, severity)
+    body = textwrap.wrap(message, max(20, width - len(head))) or ['']
+    pad = ' ' * len(head)
+    return '\n'.join([head + body[0]] + [pad + line for line in body[1:]])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -868,23 +970,72 @@ def main():
     ap.add_argument('--failure-value',
                     help='value in --label-column that means "failed/problematic". '
                          'Default: the minority value, reported explicitly.')
+    ap.add_argument('--chemistry', choices=('fmoc', 'boc', 'any'), default='any',
+                    help="Nalpha-protection strategy to report for. 'fmoc' and 'boc' "
+                         "withhold rules whose mechanism belongs to the other strategy; "
+                         "'any' (default) reports everything. Almost every sequence rule is "
+                         "strategy-independent, so this changes less than you might expect "
+                         "-- the report says exactly what it withheld.")
     ap.add_argument('--selftest', action='store_true',
                     help='run the rules against sequences the literature names as '
                          'known-difficult, plus benign controls. Use when no labelled '
                          'outcomes exist - it is the nearest available validity check.')
     args = ap.parse_args()
 
+    global ACTIVE_CHEMISTRY
+    ACTIVE_CHEMISTRY = args.chemistry
+    # Under 'any' nothing is filtered, so nothing is withheld. Deriving this from the
+    # membership test alone would wrongly list every strategy-tagged rule as withheld.
+    withheld_rules = [] if ACTIVE_CHEMISTRY == 'any' else sorted(
+        r for r in RULE_CATEGORY
+        if rule_chemistry(r) not in ('any', ACTIVE_CHEMISTRY))
+    if ACTIVE_CHEMISTRY != 'any':
+        # json/csv go to stdout for another program to read, so the human-readable
+        # banner must go to stderr or it corrupts them. The same facts are carried
+        # inside the JSON payload instead.
+        out = sys.stderr if getattr(args, 'format', 'text') in ('json', 'csv') else sys.stdout
+        def emit(line=''):
+            out.write(line + '\n')
+        emit('Chemistry filter: %s' % ACTIVE_CHEMISTRY.upper())
+        if withheld_rules:
+            emit('  withheld (belong to the other strategy): %s'
+                 % ', '.join(withheld_rules))
+        else:
+            emit('  withheld: none -- every sequence rule here is strategy-independent,')
+            emit('  or belongs to %s.' % ACTIVE_CHEMISTRY.upper())
+        if ACTIVE_CHEMISTRY == 'boc':
+            emit('  NOTE: Boc/Bzl hazards are process-level and invisible to a sequence')
+            emit('  scan. No rule below covers them. They are:')
+            for b in BOC_PROCESS_ONLY:
+                wrapped = textwrap.wrap(b, 68)
+                emit('    - %s' % wrapped[0])
+                for cont in wrapped[1:]:
+                    emit('      %s' % cont)
+        emit()
+        out.flush()
+
     if args.selftest:
         print('RULE SELF-TEST')
         print('=' * 74)
         print('Known-difficult sequences from the literature, and benign controls.')
         print('A difficult case that draws nothing, or a control that lights up, is a '
-              'rule defect.\n')
+              'rule defect.')
+        if withheld_rules:
+            print()
+            print('CAUTION: a chemistry filter is active, so the line above does NOT')
+            print('hold as written. These rules are withheld: %s.' % ', '.join(withheld_rules))
+            print('A case that depends on one of them will look quiet and is NOT a')
+            print('defect. Re-run without --chemistry to exercise the whole rule set.')
+        print()
         for seq, why in SELFTEST:
             _, findings = scan_sequence(seq)
             worst = max((SEV_ORDER[x.severity] for x in findings), default=0)
             inv = {v: k for k, v in SEV_ORDER.items()}
-            print('%-32s %-9s %s' % (seq, inv[worst], why))
+            head = '%-32s %-9s ' % (seq, inv[worst])
+            why_lines = textwrap.wrap(why, 88 - len(head)) or ['']
+            print(head + why_lines[0])
+            for cont in why_lines[1:]:
+                print(' ' * len(head) + cont)
             for x in sorted(findings, key=lambda y: -SEV_ORDER[y.severity]):
                 if SEV_ORDER[x.severity] >= SEV_ORDER['MEDIUM']:
                     print('    [%-8s] %s' % (x.severity, x.rule))
@@ -937,6 +1088,10 @@ def main():
     if args.format == 'json':
         json.dump({'source': args.path, 'sequence_field': where,
                    'n_sequences': len(results),
+                   'chemistry': ACTIVE_CHEMISTRY,
+                   'rules_withheld': withheld_rules,
+                   'boc_process_only_hazards': (BOC_PROCESS_ONLY
+                                                if ACTIVE_CHEMISTRY == 'boc' else []),
                    'severity_counts': dict(sev_counts),
                    'rule_counts': dict(rule_counts),
                    'results': results if not args.summary_only else []},
@@ -999,9 +1154,14 @@ def main():
                      ft.get('janin_mean', 0.0)))
             for f in r['findings']:
                 if SEV_ORDER[f['severity']] >= floor or f['severity'] == 'INFO':
-                    print('  [%-8s] %s' % (f['severity'], f['message']))
+                    print(_wrap_finding(f['severity'], f['message']))
 
     print()
+    if ACTIVE_CHEMISTRY in ('fmoc', 'any'):
+        print('Fmoc process hazard no sequence rule can see: if acylation conditions are')
+        print('basic enough to remove Fmoc during the coupling, a residue is inserted twice.')
+        print('That +1 by-product is invisible to deletion/truncation checks.')
+        print()
     print('Risk flags are mechanistic, not calibrated probabilities.')
     print('Rule sources: ../references/factor-catalogue.md')
     return 0

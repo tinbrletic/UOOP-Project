@@ -66,7 +66,7 @@ Four things an agent gets:
 > sequence rule validated on one instrument under one protocol is a claim about that protocol
 > too."
 
-**〔CUT FOR 6 MIN: skip the four-item list, say only the weakest-axis line.〕**
+**[CUT FOR 6 MIN: skip the four-item list, say only the weakest-axis line.]**
 
 ---
 
@@ -92,16 +92,45 @@ Four things an agent gets:
 
 ### Mode 2 — screen sequences (90 s)
 
-> "Ten sequences, chosen to exercise each rule family. Findings split into three groups,
+> "Eleven sequences, chosen to exercise each rule family. Findings split into three groups,
 > because they answer different questions: will the chain assemble at all; cumulative yield
 > loss from length, which is a *separate* mechanism; and discrete side reactions, each with a
 > known fix."
 
 **Then volunteer a weakness before anyone asks:**
 
-> "Notice diketopiperazine fires on 7 of 10. It triggers on glycine or proline anywhere in the
+> "Notice diketopiperazine fires on 7 of 11. It triggers on glycine or proline anywhere in the
 > C-terminal dipeptide, which is common. High prevalence means low specificity — so it's a
 > protocol note, not a risk score. The tool doesn't pretend otherwise."
+
+### Mode 2b — the strategy filter (45 s) ← **the research result**
+
+Only if you have the time. If the mentor asked specifically for Fmoc, promote this above
+Mode 2 — it answers their question directly.
+
+> "The task said Fmoc. So I classified every factor in the catalogue against the source's own
+> chapter structure — Houben-Weyl §4.3.2.1 is Boc/benzyl, §4.3.2.2 is Fmoc/tBu — and added a
+> `--chemistry` flag. Here's Fmoc."
+
+```
+Chemistry filter: FMOC
+  withheld: none
+```
+
+**Do not apologise for that output. Lead with it.**
+
+> "Nothing is withheld. That's the finding, not a bug. Almost every *sequence-detectable*
+> liability is strategy-independent — aggregation, hydrophobic runs, pyroglutamate, arginine
+> lactam, diketopiperazine, racemization all behave the same whichever strategy you use. What
+> differs is the **mitigation and the magnitude**, not whether the sequence is at risk. There
+> is exactly **one** Fmoc-exclusive sequence rule — base-catalysed elimination of a
+> C-terminal cysteine ester, page 748 — and **zero** Boc-exclusive ones, because Boc's
+> hazards are process-level. So instead of inventing rules it can't support, the tool names
+> those four hazards and says no rule covers them."
+
+**Why this is the right card to play:** it is a negative result, reported as a negative
+result, with the classification that produced it available for checking. It also shows
+restraint — the obvious move was to tag a dozen features "Fmoc" and claim a feature.
 
 ### Mode 3 — calibrate on real data (2.5 min) ← **the moment**
 
@@ -135,7 +164,7 @@ Four things an agent gets:
 > chemistry. The other was never a chemical signal, and the published paper this dataset comes
 > from reports length as its best single feature."
 
-**〔CUT FOR 6 MIN: show Mode 1 for 30 s and Mode 3(c) only. Skip Mode 2 entirely.〕**
+**[CUT FOR 6 MIN: show Mode 1 for 30 s and Mode 3(c) only. Skip Mode 2 entirely.]**
 
 ---
 
@@ -161,8 +190,8 @@ Four things an agent gets:
 > not as something to dismiss.
 >
 > And `references/validation.md` records where each test was *weak*: my trimmed test file was
-> broken, I leaked three scoring criteria into both arms of Round 2, and two of three rounds
-> were n=1."
+> broken, I leaked three scoring criteria into both arms of Round 2, and two of the three
+> agent-test rounds were n=1. Round 4 records two bugs my own self-test could not catch."
 
 > "That last part is deliberate. The failure mode for work like this is a document that only
 > records its successes."
@@ -175,7 +204,10 @@ Four things an agent gets:
   mechanism, not from fitting.
 - **The guidance wording was never pressure-tested.** The rules are validated against labelled
   data; whether the *prose* binds under competing incentives is unmeasured.
-- **n=1 per arm** in two of three validation rounds.
+- **n=1 per arm** in two of the three agent-test rounds.
+- The Fmoc/Boc split rests on **one reference work's chapter structure**, and three of its
+  Fmoc-specific entries are Fmoc-associated by convention, not by a mechanism that *requires*
+  base deprotection. That is a weaker claim than the C-terminal Cys case and is labelled so.
 - **26 of ~46 catalogue claims carry a verified page citation.** The rest say they don't.
   Absence of a reference is the mark — I didn't manufacture any.
 - **Evidence base skews short.** Therapeutic peptides run 30–40 residues; much of this
@@ -217,10 +249,23 @@ Four things an agent gets:
 > zero**, in one narrow scope.
 
 **"Why so few citations?"**
-> Because I only cited what I could verify. 26 claims carry a page reference that I checked
-> resolves — 18 of 18 verified programmatically. The rest are standard knowledge I couldn't
-> trace to a checked location, and they say so. A plausible-looking citation on an unchecked
-> claim is worse than an admitted gap: one fabricated reference discredits the real ones.
+> Because I only cited what I could verify. There are 51 page- or section-level citations
+> across 24 pages and 9 chapter sections, each checked against the source text. The rest are
+> standard knowledge I couldn't trace to a checked location, and they say so. A
+> plausible-looking citation on an unchecked claim is worse than an admitted gap: one
+> fabricated reference discredits the real ones. Re-reading the pages for the Fmoc
+> classification also cost me one claim — I had attributed premature Fmoc removal to aged
+> DMF; the page says dimethylamine impairs *coupling*, so that claim is now tagged uncited.
+
+**"Is this Fmoc-specific or not?"** ← likely, if the brief said Fmoc
+> Both, deliberately. `--chemistry fmoc` narrows the rule set and names what it withheld.
+> But the honest answer is that almost nothing needed withholding: there is **one**
+> Fmoc-exclusive sequence rule and **no** Boc-exclusive ones, because Boc's distinctive
+> hazards — trifluoroacetylation, HF cleavage — are process-level and invisible to a
+> sequence scan. What the strategies really differ in is **mitigation and magnitude**. The
+> source grades diketopiperazine as "much more severe in Fmoc chemistry" without making it
+> exclusive, which is why there is a fourth class, *Fmoc-aggravated*, that the filter
+> deliberately does not remove.
 
 **"Couldn't a model just do this without the skill?"**
 > Partly — and I measured it rather than guessing. In Round 2 a no-skill control matched the

@@ -63,6 +63,12 @@ python3 scripts/scan_peptides.py mydata.csv --label-column outcome
 
 # sanity-check the rules against known-difficult sequences and benign controls
 python3 scripts/scan_peptides.py --selftest
+
+# restrict the rule set to one Nalpha-protection strategy (reports what it withheld)
+python3 scripts/scan_peptides.py peptides.fasta --chemistry fmoc
+
+# check the tool itself: every entry point still emits parseable, readable output
+python3 scripts/test_scan.py
 ```
 
 `--help` for all options.
@@ -86,10 +92,11 @@ See [`demo/README.md`](demo/README.md) for the written walkthrough, and
 | `references/validation.md` | How the skill was tested, what the tests found, **and where they were weak** |
 | `references/worked-example.md` | A worked end-to-end review |
 | `scripts/scan_peptides.py` | The scanner: sequence screening, calibration, self-test |
+| `scripts/test_scan.py` | Interface tests — that every entry point still emits usable output |
 | `demo/README.md` | Five-minute walkthrough with real output |
 | `demo/run_demo.sh` | Paced live demo over all three modes (`--pause` for talks) |
 | `demo/PRESENTATION.md` | Speaker notes, timings, and anticipated questions |
-| `demo/example.fasta` | Ten sequences exercising each rule family |
+| `demo/example.fasta` | Eleven sequences exercising each rule family |
 
 ## Design commitments
 
@@ -107,9 +114,12 @@ rule as *untested* on data that cannot exercise it rather than retuning to make 
 against the base rate. On one labelled set the MEDIUM tier came out *below* base rate — so it
 means "unremarkable", not "at risk", and the default listing floor is HIGH.
 
-**Absence of a citation is the mark.** Roughly 26 catalogue claims carry a verified page
-reference; the rest carry none and say so. A plausible-looking reference to an unchecked claim
-is worse than an admitted gap.
+**Absence of a citation is the mark.** The catalogue carries 51 page- or section-level
+citation instances across 24 distinct pages and 9 Houben-Weyl sections, each checked against
+the source text; two claims are explicitly tagged `[uncited]`. Everything unmarked carries
+none and says so. A plausible-looking reference to an unchecked claim is worse than an
+admitted gap — one claim in this catalogue was demoted to `[uncited]` precisely because the
+page it was attributed to turned out to say something narrower.
 
 **Weak results are classified, not dismissed.** A rule showing no signal is *untested*,
 *degenerate*, *invisible to the outcome measure*, or *refuted* — in that order of likelihood.
@@ -122,8 +132,11 @@ is worse than an admitted gap.
   residues and much of this transfers only partly.
 - **The guidance wording has not been pressure-tested.** Whether specific phrasings bind under
   competing incentives is unmeasured.
-- Validation used **n=1 per arm** in two of three rounds. See `references/validation.md`,
-  which also records the flaws in each test.
+- Validation used **n=1 per arm** in two of the three agent-test rounds. See
+  `references/validation.md`, which also records the flaws in each test.
+- The Fmoc/Boc classification rests on **one reference work's chapter structure**, and three
+  of its Fmoc-specific entries are Fmoc-associated by era and convention rather than by a
+  mechanism that requires base deprotection. Validation Round 4 says which.
 
 ## Provenance
 

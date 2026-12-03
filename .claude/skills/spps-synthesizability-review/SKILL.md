@@ -17,6 +17,18 @@ chemistry, with piperidine; (2) couple the next activated, side-chain-protected 
 After the last cycle the chain is cleaved from the resin and the side-chain protection
 removed, usually with TFA.
 
+**Two strategies, and the difference matters for advice.** **Fmoc/tBu** removes the Nα group
+with *base* (piperidine) and cleaves with TFA; **Boc/Bzl** removes it with *acid* (TFA every
+cycle) and cleaves with HF or TFMSA. Fmoc is the modern default, so a source that does not
+say which it used is almost always Fmoc — but check, because a handful of mechanisms belong
+to one strategy only, and quoting a Boc-chapter hazard at an Fmoc worker is a real error.
+`references/factor-catalogue.md` opens with the classification (Fmoc-only, Boc-only,
+**Fmoc-aggravated**, strategy-independent) and the page citations behind it. Expect the
+*aggravated* class most often: when a source grades a hazard by strategy it is usually
+grading magnitude, not existence — record the grading, do not promote it to exclusivity. **The finding worth
+carrying:** almost every *sequence-detectable* liability is strategy-independent — what
+differs is the mitigation and the magnitude, not whether the sequence is at risk.
+
 Three consequences drive everything:
 
 - **Yield is multiplicative.** At 99% per cycle a 30-mer gives ~74% crude; at 95% it gives
@@ -160,11 +172,18 @@ and declining to run a tool is a reportable decision.
 python scripts/scan_peptides.py <file>                        # CSV/TSV/XLSX/FASTA/text
 python scripts/scan_peptides.py <file> --label-column <col>   # calibrate on your own data
 python scripts/scan_peptides.py --selftest                    # known-difficult + controls
+python scripts/scan_peptides.py <file> --chemistry fmoc        # Fmoc-specific rules only
 ```
 
 Output splits into **chain-assembly difficulty** and **process liabilities**, which answer
 different questions. The scanner ships **no hardcoded effect sizes** — predictive power is a
 property of a dataset and its outcome definition, not of the chemistry. `--help` for options.
+
+`--chemistry fmoc|boc` narrows the rule set to the named strategy and **names what it
+withheld** rather than narrowing silently; under `--chemistry boc` it also lists the
+process-level Boc hazards no sequence rule can catch. The default is `any` deliberately: a
+withheld rule you did not ask about is worse than a superset you can read the tags on. Pass
+it when the source states its strategy; leave it alone when the source does not.
 
 ### Reading a weak result: untested, degenerate, invisible — rarely refuted
 
