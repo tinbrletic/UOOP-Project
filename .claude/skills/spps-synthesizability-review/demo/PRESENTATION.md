@@ -121,12 +121,21 @@ Chemistry filter: FMOC
 
 > "Nothing is withheld. That's the finding, not a bug. Almost every *sequence-detectable*
 > liability is strategy-independent — aggregation, hydrophobic runs, pyroglutamate, arginine
-> lactam, diketopiperazine, racemization all behave the same whichever strategy you use. What
+> lactam, disulfide handling, oxidation all behave the same whichever strategy you use. What
 > differs is the **mitigation and the magnitude**, not whether the sequence is at risk. There
 > is exactly **one** Fmoc-exclusive sequence rule — base-catalysed elimination of a
 > C-terminal cysteine ester, page 748 — and **zero** Boc-exclusive ones, because Boc's
 > hazards are process-level. So instead of inventing rules it can't support, the tool names
 > those four hazards and says no rule covers them."
+
+**If asked "so is anything different at all?"** — yes, and say it precisely, because this is
+where a careless version of the answer would be wrong:
+
+> "Diketopiperazine and aspartimide are the interesting cases. Both happen in either
+> strategy, so neither is Fmoc-specific and neither gets filtered out. But the source grades
+> DKP as 'much more severe in Fmoc chemistry', because there the ring closes *during* the
+> deprotection step — a step you cannot skip. Same mechanism, different magnitude, different
+> fix. That is a fourth class, and flattening it either way would be an error."
 
 **Why this is the right card to play:** it is a negative result, reported as a negative
 result, with the classification that produced it available for checking. It also shows

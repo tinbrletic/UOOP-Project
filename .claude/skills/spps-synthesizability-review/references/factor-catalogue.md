@@ -110,8 +110,13 @@ at least one shared mechanism explicitly:
 DKP happens in both strategies, so it is not Fmoc-specific and the scanner keeps it under
 every setting. But in Fmoc chemistry the cleavage runs *during* each deprotection step, which
 is why the mitigations are Fmoc-shaped: 2-chlorotrityl resin, 1% DBU in place of prolonged
-piperidine, or adding residues 2 and 3 as a preformed dipeptide (p729). Aspartimide via the
-base route behaves the same way — shared motif, Fmoc-shaped magnitude and fix.
+piperidine, or adding residues 2 and 3 as a preformed dipeptide (p729).
+
+Aspartimide sits across both tables for the same reason, and the distinction is worth keeping
+straight. The **base route** above is genuinely Fmoc's, because it needs piperidine. But the
+`side.aspartimide` **rule** fires on an Asp-Xaa motif, and that motif is at risk in Boc work
+too by the acid route, so the rule is never withheld — only its magnitude and its fix change
+with the strategy.
 
 **This is the class to expect most often.** When a source grades a hazard by strategy it is
 almost always grading *magnitude*, not existence. Record the grading; do not promote it into

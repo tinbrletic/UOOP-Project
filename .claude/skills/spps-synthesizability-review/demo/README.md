@@ -145,9 +145,9 @@ Chemistry filter: FMOC
 **That "none" is the research result, not an empty feature.** Classifying every catalogue
 entry against the source's own chapter split (Houben-Weyl §4.3.2.1 is Boc/Bzl, §4.3.2.2 is
 Fmoc/tBu) showed that almost every *sequence-detectable* liability is strategy-independent.
-Aggregation, hydrophobic runs, pyroglutamate, Arg δ-lactam, DKP and racemization work the
-same way in both. What differs is the **mitigation and the magnitude**, not whether the
-sequence is at risk.
+Aggregation, hydrophobic and homopolymer runs, pyroglutamate, Arg δ-lactam, disulfide
+handling and oxidation work the same way in both. What differs is the **mitigation and the
+magnitude**, not whether the sequence is at risk.
 
 The asymmetry shows up the other way round:
 
