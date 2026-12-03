@@ -67,8 +67,18 @@ python3 scripts/scan_peptides.py --selftest
 # restrict the rule set to one Nalpha-protection strategy (reports what it withheld)
 python3 scripts/scan_peptides.py peptides.fasta --chemistry fmoc
 
+# weight the rules from YOUR labelled data, with a cross-validated estimate of worth
+python3 scripts/scan_peptides.py mydata.csv --label-column outcome \
+        --derive-weights weights.json
+
+# then rank candidates with those weights (gaps flagged where a rule could not be weighted)
+python3 scripts/scan_peptides.py peptides.fasta --weights weights.json
+
 # check the tool itself: every entry point still emits parseable, readable output
 python3 scripts/test_scan.py
+
+# check the tests: disable each guard in turn and require the suite to fail
+python3 scripts/test_mutations.py
 ```
 
 `--help` for all options.
@@ -93,6 +103,7 @@ See [`demo/README.md`](demo/README.md) for the written walkthrough, and
 | `references/worked-example.md` | A worked end-to-end review |
 | `scripts/scan_peptides.py` | The scanner: sequence screening, calibration, self-test |
 | `scripts/test_scan.py` | Interface tests — that every entry point still emits usable output |
+| `scripts/test_mutations.py` | Mutation tests — that removing any guard makes the suite fail |
 | `demo/README.md` | Five-minute walkthrough with real output |
 | `demo/run_demo.sh` | Paced live demo over all three modes (`--pause` for talks) |
 | `demo/PRESENTATION.md` | Speaker notes, timings, and anticipated questions |
@@ -106,13 +117,26 @@ These are the choices that shaped it, and the ones worth arguing with:
 definition, not of the chemistry. The scanner ships none, and `--label-column` derives them
 for the data in front of you.
 
+**Factors are weighted, but weight is two questions.** Treating every finding as equally
+important is wrong; answering it with one number is also wrong. *Consequence* (if this fires,
+how bad is it?) is mechanistic and cited — `LOSS` of the chain off the resin ranks above a
+`PURITY` by-product. *Weight* (how much does it move your label?) is derived from your data by
+`--derive-weights`, and none ships. They are kept separate because they disagree for a
+measurable reason: **an MS-purity label cannot see a chain that was never completed**, so
+derived weights systematically under-weight the worst consequences. On one labelled set the
+only `LOSS`-class rule derived a weight *below* six merely-`ASSEMBLY` rules.
+
 **Thresholds come from mechanism, not from fitting.** A hydrophobic run long enough to
 nucleate a β-sheet is a claim about chemistry, not a hyperparameter. The scanner reports a
 rule as *untested* on data that cannot exercise it rather than retuning to make it fire.
 
 **Severity tiers are measured, not asserted.** Calibration prints failure rate per tier
 against the base rate. On one labelled set the MEDIUM tier came out *below* base rate — so it
-means "unremarkable", not "at risk", and the default listing floor is HIGH.
+means "unremarkable", not "at risk", and the default listing floor is HIGH. On that same set
+the tier ordering was not even monotone (MEDIUM 0.78× sat below LOW 0.90×), which is the
+evidence for deriving weights rather than trusting the tiers: weighting held out at AUC
+**0.706** against **0.598** for tiers alone, and **0.679 vs 0.585** inside a single-length
+cohort, so the gain is not the cohort.
 
 **Absence of a citation is the mark.** The catalogue carries 51 page- or section-level
 citation instances across 24 distinct pages and 9 Houben-Weyl sections, each checked against
@@ -120,6 +144,11 @@ the source text; two claims are explicitly tagged `[uncited]`. Everything unmark
 none and says so. A plausible-looking reference to an unchecked claim is worse than an
 admitted gap — one claim in this catalogue was demoted to `[uncited]` precisely because the
 page it was attributed to turned out to say something narrower.
+
+**The tests are themselves tested.** `test_mutations.py` disables each of eight guards in a
+copy of the scanner and requires the named check to fail. A suite that has never failed has
+not been tested — and this caught a real near-miss, where a mutation silently failed to apply
+and so looked exactly like a test that caught nothing.
 
 **Weak results are classified, not dismissed.** A rule showing no signal is *untested*,
 *degenerate*, *invisible to the outcome measure*, or *refuted* — in that order of likelihood.

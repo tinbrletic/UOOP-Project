@@ -161,6 +161,123 @@ citations, where the exception carries the mark.
 
 ---
 
+## Not all factors weigh the same — but weight is two questions, not one
+
+Treating every finding as equally important is wrong. So is answering it with one number.
+"How much does this factor matter?" is really two questions with different answers, different
+evidence, and different failure modes:
+
+| | Question | Where it comes from | Can it be wrong? |
+|---|---|---|---|
+| **Consequence** | If this mechanism fires, how bad is the outcome? | Cited mechanism | Only if the mechanism is misread |
+| **Weight** | On *your* data and *your* outcome measure, how much does it move the label? | Derived from labelled data | Constantly — see below |
+
+Collapsing them loses information in both directions, and the catalogue keeps them apart.
+
+### Consequence classes — ordinal, mechanistic, no data needed
+
+| Class | Meaning | Rules | Source |
+|---|---|---|---|
+| **LOSS** | The chain is cleaved off the resin. **No product at all** | `side.diketopiperazine` | HW-E22a p728–729 |
+| **CAP** | The chain is capped irreversibly and "can grow no further" | `side.pyroglutamate`, `side.cterm_cys` | HW-E22a p729, p748 |
+| **ASSEMBLY** | Incomplete coupling and deletion sequences; less product, and the by-products are near-isobaric | the `agg.*` family, `side.arg_lactam` | HW-E22a p726, p749; GPT p66 |
+| **PURITY** | A by-product forms **alongside** the target; the target is still there | `side.aspartimide`, `side.racemization`, `side.disulfide` | GPT p70, p57 |
+| **STABILITY** | Post-synthesis degradation, not a synthesis failure | `stability.deamidation*`, `side.oxidation` | `vendor` |
+| **ARTIFACT** | The input or the measurement is suspect — **not** a damage level | `seq.nonstandard`, `seq.empty` | — |
+
+This is the ordering §1.7 already implies: *"DKP cleaves the peptide from the resin, and
+pyroglutamate and trifluoroacetylation cap it permanently — those are chain-destroying, not
+purity-reducing."* The classes make that machine-readable.
+
+### Why a measured weight cannot replace this: survivorship
+
+> **A crude-purity or MS-abundance label cannot see a chain that was never completed.** A
+> peptide cleaved off the resin by DKP, or capped by pyroglutamate, is **absent from the
+> spectrum** — not present-but-impure. So an empirically derived weight systematically
+> **under-weights exactly the worst consequence classes.**
+
+This is measurable, not hypothetical. On a 1771-peptide set labelled by MS1 crude purity,
+`side.diketopiperazine` — the one `LOSS`-class rule — derived a weight of **0.46**, below six
+aggregation rules whose consequence is only `ASSEMBLY`. Read naively that says chain loss
+matters less than a hydrophobic window. What it actually says is that the assay cannot count
+the peptides DKP destroyed.
+
+So: **never let a derived weight be the only thing ranking a sequence.** The consequence class
+is the check on it.
+
+### Weights — derived from your data, never shipped
+
+No weights are hardcoded anywhere in this skill, and none ever will be. A weight is a property
+of a dataset *and* its outcome definition, so a number baked into a tool is a number that is
+wrong for everyone else's assay.
+
+```bash
+# derive them from labelled outcomes, and find out what they are worth
+python3 scripts/scan_peptides.py mydata.csv --label-column outcome \
+        --derive-weights weights.json
+
+# then rank with them
+python3 scripts/scan_peptides.py candidates.fasta --weights weights.json
+```
+
+Weight = `lift - 1`, and derivation **refuses** in two cases, both of which it reports rather
+than hides:
+
+1. **Too few firing rows** (expected failures under 5). The lift is counting noise. On the set
+   above this withheld `agg.homopolymer_run` (3 rows) and `side.cterm_cys` (16 rows) —
+   **untested, not refuted.**
+2. **Lift below 1.0**, i.e. the rule fires *more* on successes. Clamped to zero, never
+   negative. On an MS-derived label the usual cause is the **detector**: basic residues ionise
+   well in positive-mode ESI, so Arg-rich peptides measure as purer. `side.arg_lactam` came
+   out at lift **0.58** on 923 rows. A negative weight would make the tool advise **adding
+   arginine to improve a synthesis**, which is backwards — Arg δ-lactam causes
+   substoichiometric coupling and des-Arg deletion peptides (GPT p66).
+
+Refusal 2 costs accuracy, and the honest figure is: trusting the inverted sign scored
+**0.7125** held-out against **0.7057** clamped. Paying 0.007 AUC to avoid encoding a detector
+artifact as chemistry is the right trade, but it *is* a trade, and anyone is free to disagree
+once they can see the number.
+
+### What the weighting is worth, measured
+
+5-fold cross-validation × 10 seeds, weights derived on training folds only:
+
+| ranker | held-out AUC | within length == 15 |
+|---|---|---|
+| severity tier alone (mechanism-assigned) | 0.5975 | 0.5854 |
+| count of rules fired | 0.6516 | 0.6045 |
+| **sum of weights (what the tool does)** | **0.7057 ± 0.0018** | **0.6785 ± 0.0020** |
+| max of weights | 0.6814 | 0.6637 |
+
+Three things follow:
+
+- **Weighting is a real improvement** over the severity tiers, +0.108 AUC, and it **survives
+  the cohort confound** (+0.093 in-stratum). It is not riding the length sub-library.
+- **The severity tiers were genuinely bad at ranking risk.** They are assigned from mechanism,
+  and on this data the ordering is not even monotone — MEDIUM sat at 0.78× base rate, *below*
+  LOW at 0.90×. That is the evidence for doing this at all.
+- **Summing beats taking the maximum**, which answers the obvious objection empirically. The
+  `agg.*` rules do overlap, so summing them should double-count one mechanism — but only 1 of
+  171 rule pairs exceeded |φ| = 0.5, none exceeded 0.7, and 167 were below 0.3. The
+  double-counting is not severe enough to hurt on this data. Re-check on yours.
+
+### The failure mode to watch
+
+A sequence whose liabilities are all in the withheld set scores **low for want of evidence,
+not for want of risk.** Three of the eleven demo sequences show it:
+
+| Sequence | Score | What it actually is |
+|---|---|---|
+| `VQAAIDYING` | 0.92 | **ACP(65–74)** — the standard difficult-coupling benchmark |
+| `YGRKKRRQRRRC` | 0.15 | C-terminal Cys, consequence `CAP`; its rule was withheld as untested |
+| `AAAAAAAAAA` | 3.57 | **Decaalanine**, the canonical difficult sequence; its own `agg.homopolymer_run` contributed **nothing** |
+
+The tool marks these with a `gap` column and names the unweighted rules that fired, so a low
+score cannot quietly pass for a safe sequence. **A score of zero is not a clean bill of
+health**, and the output says so.
+
+---
+
 ## Axis 1 — Sequence-intrinsic factors
 
 > ### 1.0 The protected residue, not the residue, is the unit

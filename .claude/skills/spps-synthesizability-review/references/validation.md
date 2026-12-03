@@ -195,6 +195,138 @@ Fmoc-associated by **era and convention** rather than by a mechanism that *requi
 deprotection. They are listed as Fmoc-specific because that is how the sources present them,
 which is a weaker claim than the C-terminal Cys case and should not be read as equivalent.
 
+## Round 5 — Weighting the rules
+
+Not an agent test. The request was to stop treating every factor as equally important. The
+naive implementation — authored numbers per rule — would have broken the skill's one standing
+promise and fabricated precision no source supports, so the round began by measuring whether
+the premise held and what the options actually cost.
+
+### The premise held, and the evidence is specific
+
+The severity tiers are assigned from **mechanism**, so they were never built to rank measured
+impact, and on the one labelled set available they did it badly:
+
+| worst tier | n | fail rate | vs base |
+|---|---|---|---|
+| CRITICAL | 73 | 0.205 | 1.57× |
+| HIGH | 851 | 0.165 | 1.26× |
+| MEDIUM | 674 | 0.102 | 0.78× |
+| LOW | 34 | 0.118 | **0.90× — above MEDIUM** |
+| INFO | 139 | 0.029 | 0.22× |
+
+**The ordering is not monotone.** MEDIUM sits below LOW. As a ranker the tiers score AUC
+**0.5975**. So the complaint was correct.
+
+### What was measured before anything was built
+
+5-fold cross-validation × 10 seeds, weights derived on training folds only:
+
+| ranker | held-out AUC | within length == 15 |
+|---|---|---|
+| severity tier alone | 0.5975 | 0.5854 |
+| count of rules fired | 0.6516 | 0.6045 |
+| **sum of derived weights** | **0.7057 ± 0.0018** | **0.6785 ± 0.0020** |
+| max of derived weights | 0.6814 ± 0.0044 | 0.6637 ± 0.0060 |
+
+Weighting is worth **+0.108 AUC** over the tiers and **+0.093 in-stratum**, so it is not
+riding the length sub-library the way raw length did.
+
+### One a-priori objection of mine turned out to be wrong
+
+I expected summing weights across the eight `agg.*` rules to double-count a single mechanism
+badly enough to force a `max` aggregation. Measured on 171 rule pairs: **zero** exceeded
+|φ| = 0.7, **one** exceeded 0.5 (`agg.h_stretch` ↔ `agg.pseudoproline_site`, +0.64), three
+were 0.3–0.5, and 167 were below 0.3. `SUM` then beat `MAX` by 0.024 held-out. The objection
+was real in principle and not supported on this data; `SUM` ships, and the reasoning is in the
+code so the next person can re-check it on theirs.
+
+### The design that survived: two quantities, never collapsed
+
+**Consequence** is ordinal, mechanistic and cited — `LOSS` (chain off the resin) > `CAP` >
+`ASSEMBLY` > `PURITY` > `STABILITY`, with `ARTIFACT` off the scale entirely because "the
+measurement is suspect" is not a damage level. It needs no data and ships with the skill.
+
+**Weight** is derived from the user's labelled outcome and nothing ships.
+
+They are kept apart because they **disagree for a measurable reason**. `side.diketopiperazine`
+is the only `LOSS`-class rule and derived a weight of **0.46**, below six merely-`ASSEMBLY`
+rules. That is survivorship: the label is MS1 crude purity, and a peptide DKP cleaved off the
+resin is **absent from the spectrum** rather than present-but-impure. An empirical weight
+cannot see what the assay never measured, so it systematically under-weights the worst
+consequence classes. One combined number would have buried that.
+
+### Two refusals, and the price of one of them
+
+1. **Power gate.** A rule expecting under 5 failures among its firing rows gets no weight.
+   Withheld `agg.homopolymer_run` (3 rows) and `side.cterm_cys` (16 rows) — untested, not
+   refuted. Cost: nothing measurable (0.7057 gated vs 0.7068 ungated, inside the spread).
+2. **Sign clamp.** A lift below 1.0 is clamped to zero, never made negative. Withheld
+   `side.arg_lactam` (lift 0.58 on 923 rows), `side.racemization`, `agg.length`,
+   `stability.deamidation`.
+
+**The clamp costs accuracy and the figure is on the record: 0.7125 unclamped against 0.7057
+clamped.** The naive version with neither guard scored 0.7135 — the best of all. Paying 0.008
+AUC is a deliberate trade, not a free win. The justification is that a negative weight on
+`side.arg_lactam` would make the tool advise **adding arginine to improve a synthesis**, when
+Arg δ-lactam causes substoichiometric coupling and des-Arg deletion peptides (GPT p66); the
+inversion is far more likely to be positive-mode ESI favouring basic residues on an MS-derived
+label. Anyone preferring the 0.008 can now see exactly what they are buying.
+
+### The failure mode, and why it is printed instead of fixed
+
+Six of nineteen rules could not be weighted at all. A sequence whose liabilities all sit in
+that set scores low **for want of evidence, not want of risk** — and three of the eleven demo
+sequences do:
+
+| Sequence | Score | What it is |
+|---|---|---|
+| `VQAAIDYING` | 0.92 | ACP(65–74), the standard difficult-coupling benchmark |
+| `YGRKKRRQRRRC` | 0.15 | C-terminal Cys, consequence `CAP`; rule withheld as untested |
+| `AAAAAAAAAA` | 3.57 | Decaalanine; its own `agg.homopolymer_run` contributed nothing |
+
+A weighting that quietly ranked decaalanine and ACP(65–74) as low-risk would be **worse than
+no weighting**. The data cannot be made to weight those rules, so the tool prints a `gap` mark
+per unweighted rule that fired, names them, and states that a score of zero is not a clean
+bill of health. The JSON carries the same thing as `unweighted_rules_fired`.
+
+### Tested by mutation, including one mutation that did not apply
+
+Four guards were each disabled deliberately and the suite re-run:
+
+| mutation | caught by |
+|---|---|
+| remove the sign clamp | `no derived weight is negative` |
+| disable the power gate | `a rare rule was withheld as untested` |
+| report a fitted AUC instead of held-out | `reports a cross-validated AUC, not a fitted one` |
+| drop the gap flagging | `json names unweighted rules that fired` |
+
+Worth recording: the power-gate mutation **appeared to pass on the first attempt**, and that
+was wrong — the patch string did not match the real code, so nothing had been mutated. A
+mutation that silently fails to apply looks exactly like a test that caught nothing.
+
+That near-miss is why the mutations are no longer ad-hoc. `scripts/test_mutations.py` now
+ships with the skill, covers **eight** guards across both this round and the chemistry round,
+and **asserts that each patch applied** before running the suite — a mutation whose target
+text is missing or ambiguous is reported as an uncovered guard, not a pass. It also requires
+the scanner to be byte-identical after the run.
+
+The weighting tests build their own synthetic labelled set with a planted signal rather than
+depending on the project's data, so the skill stays standalone and the expected answer is
+known in advance.
+
+### What this round does not establish
+
+- **One dataset, one outcome definition.** Every number here is MS1 crude purity on 1771
+  peptides from a single source. The AUCs are not estimates for any other assay.
+- **The consequence ordering is authored, not fitted.** The classes are cited, but the claim
+  that `LOSS` outranks `PURITY` is a judgement about what matters to a chemist, not a measured
+  effect. It is falsifiable on a dataset that can see chain loss — isolated yield rather than
+  crude purity — and that test has not been run.
+- **The survivorship argument is inferred, not demonstrated.** DKP's low weight on a purity
+  label is consistent with survivorship, and no dataset here can separate that from DKP simply
+  mattering less. Both readings are open; the catalogue says so.
+
 ## What the testing does not establish
 
 - **n = 1 per arm in Rounds 2 and 3.** Agent-to-agent variance could account for the

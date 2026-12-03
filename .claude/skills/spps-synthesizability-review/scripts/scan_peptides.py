@@ -17,8 +17,10 @@ RISK FLAGS, not a calibrated probability of failure. See "Honest limits" in SKIL
 
 import argparse
 import csv as _csv
+import io
 import json
 import os
+import random
 import re
 import sys
 import textwrap
@@ -131,6 +133,257 @@ SELFTEST = [
 
 def rule_category(rule):
     return RULE_CATEGORY.get(rule, 'PROCESS')
+
+
+# ---------------------------------------------------------------------------
+# CONSEQUENCE CLASS -- what happens to the molecule when a rule fires.
+#
+# This is ORDINAL and MECHANISTIC, not a fitted number, and it is deliberately
+# kept separate from any data-derived weight because the two answer different
+# questions and can disagree:
+#
+#   consequence  "if this happens, how bad is it for the molecule?"
+#   weight       "on YOUR data and YOUR outcome measure, how much does it move
+#                 the label?"
+#
+# The separation matters most for a survivorship reason. A crude-purity or
+# MS-abundance label cannot see a chain that was never completed: a peptide
+# cleaved off the resin by DKP, or capped by pyroglutamate, is absent from the
+# spectrum rather than present-but-impure. So an empirically derived weight
+# systematically UNDER-weights the chain-destroying classes. Never let the
+# measured weight be the only thing ranking a sequence.
+#
+#   LOSS      the chain is removed from the resin -- no product at all
+#   CAP       the chain is capped irreversibly and can grow no further
+#   ASSEMBLY  incomplete coupling / deletion sequences; reduces yield and purity
+#   PURITY    a by-product forms alongside the target; target still present
+#   STABILITY post-synthesis degradation, not a synthesis failure
+#   ARTIFACT  bears on whether the MEASUREMENT is trustworthy, not the chemistry
+# ARTIFACT sits at 0 because it is NOT a damage level -- it says the input or the
+# measurement is suspect, which is a different kind of statement. It sorts last
+# rather than claiming to be milder than a stability issue.
+CONSEQUENCE_ORDER = {'ARTIFACT': 0, 'STABILITY': 1, 'PURITY': 2,
+                     'ASSEMBLY': 3, 'CAP': 4, 'LOSS': 5}
+
+RULE_CONSEQUENCE = {
+    # LOSS -- cyclisation cleaves the peptide from the resin entirely (HW-E22a p728-729)
+    'side.diketopiperazine':       'LOSS',
+    # CAP -- chain can grow no further (HW-E22a p729)
+    'side.pyroglutamate':          'CAP',
+    'side.cterm_cys':              'CAP',
+    # ASSEMBLY -- on-resin aggregation buries the termini; deletion sequences
+    'agg.hydrophobic_window':      'ASSEMBLY',
+    'agg.h_stretch':               'ASSEMBLY',
+    'agg.beta_branched_run':       'ASSEMBLY',
+    'agg.homopolymer_run':         'ASSEMBLY',
+    'agg.no_disruptor_window':     'ASSEMBLY',
+    'agg.sheet_propensity_window': 'ASSEMBLY',
+    'agg.anchor_zone':             'ASSEMBLY',
+    'agg.pseudoproline_site':      'ASSEMBLY',
+    'agg.length':                  'ASSEMBLY',
+    # Arg delta-lactam gives SUBSTOICHIOMETRIC coupling and des-Arg deletion
+    # peptides (GPT p66), so its consequence is assembly even though on one
+    # MS-derived label it correlates with success.
+    'side.arg_lactam':             'ASSEMBLY',
+    # PURITY -- by-product alongside the target
+    'side.aspartimide':            'PURITY',
+    'side.racemization':           'PURITY',
+    'side.disulfide':              'PURITY',
+    # STABILITY -- storage/handling rather than synthesis
+    'stability.deamidation':       'STABILITY',
+    'stability.deamidation_cterm': 'STABILITY',
+    'side.oxidation':              'STABILITY',
+    # ARTIFACT -- about the input, not the molecule
+    'seq.nonstandard':             'ARTIFACT',
+    'seq.empty':                   'ARTIFACT',
+}
+
+
+CONSEQUENCE_NOTE = {
+    'LOSS':      'chain cleaved off the resin - no product',
+    'CAP':       'chain capped irreversibly - cannot grow further',
+    'ASSEMBLY':  'incomplete coupling / deletion sequences',
+    'PURITY':    'by-product alongside the target',
+    'STABILITY': 'post-synthesis degradation, not a synthesis failure',
+    'ARTIFACT':  'the input or the measurement is suspect',
+}
+
+
+def rule_consequence(rule):
+    return RULE_CONSEQUENCE.get(rule, 'PURITY')
+
+
+# Weights, when present, are ALWAYS derived from a labelled dataset by
+# --derive-weights. None are shipped. See derive_weights().
+ACTIVE_WEIGHTS = None       # dict rule -> non-negative float
+WEIGHTS_META = None         # provenance of the loaded weights
+
+# A rule must expect at least this many failures among its firing rows before a
+# weight derived for it means anything. Below it, the lift is counting noise.
+MIN_WEIGHT_POWER = 5.0
+
+
+def _auc(scores, labels):
+    """AUC with failure as the positive class. Ties take the mid-rank."""
+    pairs = sorted(zip(scores, labels))
+    vals = [p[0] for p in pairs]
+    ranks, i = {}, 0
+    while i < len(vals):
+        j = i
+        while j < len(vals) and vals[j] == vals[i]:
+            j += 1
+        r = (i + j + 1) / 2.0
+        for k in range(i, j):
+            ranks[k] = r
+        i = j
+    pos = [ranks[k] for k, (_, l) in enumerate(pairs) if l == 1]
+    npos, nneg = len(pos), len(pairs) - len(pos)
+    if not npos or not nneg:
+        return float('nan')
+    return (sum(pos) - npos * (npos + 1) / 2.0) / (npos * nneg)
+
+
+def _dominant_length(lengths):
+    """The single length value holding the largest share of rows, if it is big
+    enough to re-check inside. Used to report whether a weighting survives the
+    cohort structure rather than riding it."""
+    if not lengths:
+        return None
+    counts = {}
+    for L in lengths:
+        counts[L] = counts.get(L, 0) + 1
+    best = max(counts, key=lambda k: counts[k])
+    return best if counts[best] >= max(30, 0.2 * len(lengths)) else None
+
+
+def _lift_weights(fired, labels, min_power=MIN_WEIGHT_POWER):
+    """Per-rule weight = lift - 1, with two refusals.
+
+    Returns (weights, untested, inverted).
+
+    Refusal 1, power: a rule expecting fewer than `min_power` failures among its
+    firing rows cannot show an effect at any strength. Its lift is noise, so it
+    gets no weight rather than a weight derived from three rows.
+
+    Refusal 2, sign: a lift below 1.0 means the rule fires MORE on successes. On
+    an MS-derived label that is frequently the DETECTOR -- basic residues ionise
+    well in positive-mode ESI, so Arg-containing peptides look purer. Encoding
+    that as a negative weight would make the tool advise adding arginine to
+    improve a synthesis. It is clamped to neutral and reported instead.
+    """
+    n = len(labels)
+    base = sum(labels) / float(n) if n else 0.0
+    rules = {r for fs in fired for r in fs}
+    weights, untested, inverted = {}, {}, {}
+    for r in sorted(rules):
+        idx = [i for i, fs in enumerate(fired) if r in fs]
+        f = len(idx)
+        nn = n - f
+        if f == 0 or nn == 0:
+            continue
+        fa = sum(labels[i] for i in idx) / float(f)
+        fb = (sum(labels) - sum(labels[i] for i in idx)) / float(nn)
+        if fb <= 0:
+            continue
+        lift = fa / fb
+        power = f * base
+        if power < min_power:
+            untested[r] = {'fires': f, 'lift': round(lift, 3),
+                           'expected_failures': round(power, 2)}
+            continue
+        if lift < 1.0:
+            inverted[r] = {'fires': f, 'lift': round(lift, 3),
+                           'expected_failures': round(power, 2)}
+            continue
+        weights[r] = round(lift - 1.0, 4)
+    return weights, untested, inverted
+
+
+def sequence_weight_score(rules_fired, weights=None):
+    """Sum the weights of the rules that fired. Unweighted rules contribute 0.
+
+    Summing rather than taking the maximum is an empirical choice, not an
+    assumption of independence. On the one labelled set available, summing held
+    out at AUC 0.706 against 0.681 for the maximum, and only 1 of 171 rule pairs
+    exceeded |phi| = 0.5 -- so the double-counting that would justify MAX is not
+    present at a level that hurts. Re-check with --derive-weights on your data.
+    """
+    w = weights if weights is not None else ACTIVE_WEIGHTS
+    if not w:
+        return None
+    return round(sum(w.get(r, 0.0) for r in rules_fired), 4)
+
+
+def derive_weights(pairs, label_name, failure_value, folds=5, seeds=5,
+                   min_power=MIN_WEIGHT_POWER):
+    """Derive per-rule weights from labelled data and say what they are worth.
+
+    The weights are fitted on all rows; the AUC reported with them is NOT. It is
+    the mean over `seeds` repeats of `folds`-fold cross-validation, deriving on
+    the training folds and scoring the held-out fold, because a weight scored on
+    the rows that produced it always looks better than it is.
+    """
+    fired, labels, lengths, severities = [], [], [], []
+    for sq, lab in pairs:
+        _, findings = scan_sequence(sq)
+        fired.append(set(f.rule for f in findings))
+        severities.append([f.severity for f in findings])
+        labels.append(1 if str(lab).strip() == str(failure_value) else 0)
+        lengths.append(len(sq))
+    n = len(labels)
+    nfail = sum(labels)
+    if n == 0 or nfail == 0 or nfail == n:
+        return None
+
+    weights, untested, inverted = _lift_weights(fired, labels, min_power)
+
+    # held-out performance
+    aucs, aucs_in = [], []
+    strat = _dominant_length(lengths)
+    idx_in = [i for i, L in enumerate(lengths) if L == strat] if strat else []
+    for seed in range(seeds):
+        rnd = random.Random(seed)
+        order = list(range(n))
+        rnd.shuffle(order)
+        part = [order[i::folds] for i in range(folds)]
+        sc = [0.0] * n
+        for k in range(folds):
+            test = set(part[k])
+            tr = [i for i in range(n) if i not in test]
+            w, _, _ = _lift_weights([fired[i] for i in tr],
+                                    [labels[i] for i in tr], min_power)
+            for i in part[k]:
+                sc[i] = sum(w.get(r, 0.0) for r in fired[i])
+        aucs.append(_auc(sc, labels))
+        if len(idx_in) > 30 and 0 < sum(labels[i] for i in idx_in) < len(idx_in):
+            aucs_in.append(_auc([sc[i] for i in idx_in],
+                                [labels[i] for i in idx_in]))
+    mean = lambda v: sum(v) / float(len(v)) if v else None
+    sd = lambda v: ((sum((x - mean(v)) ** 2 for x in v) / len(v)) ** 0.5) if v else None
+
+    # The thing a weight has to beat: the severity tiers the scanner assigns from
+    # mechanism alone. Recomputed here from the same scan, not re-scanned.
+    tier = [float(max([SEV_ORDER[x] for x in sev] or [0])) for sev in severities]
+
+    return {
+        'derived_from': None,
+        'label_column': label_name,
+        'failure_value': str(failure_value),
+        'n': n,
+        'failures': nfail,
+        'base_rate': round(nfail / float(n), 4),
+        'min_power': min_power,
+        'weights': weights,
+        'withheld_untested': untested,
+        'withheld_inverted': inverted,
+        'held_out_auc': (None if mean(aucs) is None else round(mean(aucs), 4)),
+        'held_out_auc_sd': (None if sd(aucs) is None else round(sd(aucs), 4)),
+        'held_out_auc_in_stratum': (None if mean(aucs_in) is None
+                                    else round(mean(aucs_in), 4)),
+        'stratum': strat,
+        'baseline_auc_severity_tier': round(_auc(tier, labels), 4),
+        'cv': {'folds': folds, 'seeds': seeds},
+    }
 
 
 # Which Nalpha-protection strategy a rule belongs to.
@@ -936,6 +1189,90 @@ def load_pairs(path, seq_column, label_column, sep=None):
 
 # ---------------------------------------------------------------- report
 
+def report_derived_weights(meta, path):
+    """Print what the derived weights are, and what they are actually worth."""
+    print('=' * 74)
+    print('DERIVED RULE WEIGHTS')
+    print('=' * 74)
+    print('source      : %s' % meta.get('derived_from'))
+    print('outcome     : %s, failure value %r'
+          % (meta['label_column'], meta['failure_value']))
+    print('n = %d   failures = %d (%.1f%%)'
+          % (meta['n'], meta['failures'], 100.0 * meta['base_rate']))
+    print()
+    print('Weight = lift - 1. A rule with weight 0 contributes nothing; a rule')
+    print('with weight 2.0 fires on failures 3x as often as on the rest.')
+    print()
+    w = meta['weights']
+    if w:
+        print('  %-30s %8s  %s' % ('RULE', 'weight', 'consequence if it fires'))
+        print('  ' + '-' * 68)
+        for r in sorted(w, key=lambda k: -w[k]):
+            print('  %-30s %8.2f  %s' % (r, w[r], rule_consequence(r)))
+    else:
+        print('  (no rule on this data could carry a weight)')
+
+    unt = meta.get('withheld_untested') or {}
+    inv = meta.get('withheld_inverted') or {}
+    if unt:
+        print()
+        print('WITHHELD - too few firing rows to weight (not refuted):')
+        for r in sorted(unt):
+            d = unt[r]
+            print('  %-30s fires %4d, expects %.1f failures (lift %.2f)'
+                  % (r, d['fires'], d['expected_failures'], d['lift']))
+    if inv:
+        print()
+        print('WITHHELD - fires MORE on successes, so a weight would be backwards:')
+        for r in sorted(inv):
+            d = inv[r]
+            print('  %-30s fires %4d, lift %.2f' % (r, d['fires'], d['lift']))
+        print()
+        for line in textwrap.wrap(
+                'These are clamped to zero rather than given a negative weight. On an '
+                'MS-derived label the usual cause is the detector, not the chemistry: '
+                'basic residues ionise well in positive-mode ESI, so Arg-rich peptides '
+                'measure as purer. A negative weight would make this tool advise adding '
+                'arginine to improve a synthesis. Diagnose the inversion before trusting '
+                'it either way.', 70):
+            print('  ' + line)
+
+    print()
+    print('WHAT THE WEIGHTS ARE WORTH')
+    print('-' * 74)
+    cv = meta.get('cv', {})
+    ho, sd = meta.get('held_out_auc'), meta.get('held_out_auc_sd')
+    base = meta.get('baseline_auc_severity_tier')
+    if ho is not None:
+        print('  held-out AUC  %.4f  +-%.4f   (%d-fold CV x %d seeds)'
+              % (ho, sd or 0.0, cv.get('folds', 0), cv.get('seeds', 0)))
+    if base is not None:
+        print('  the thing it beats: severity tiers alone, AUC %.4f' % base)
+        if ho is not None:
+            print('  gain over mechanism-assigned tiers: %+.4f' % (ho - base))
+    inn = meta.get('held_out_auc_in_stratum')
+    if inn is not None:
+        print('  held-out AUC within length == %s: %.4f' % (meta.get('stratum'), inn))
+        print()
+        for line in textwrap.wrap(
+                'That in-stratum number is the one that matters. A weighting that '
+                'scores well overall but collapses inside a single-length cohort was '
+                'ranking the sub-library, not the chemistry.', 70):
+            print('  ' + line)
+    print()
+    for line in textwrap.wrap(
+            'The weights above are fitted on all %d rows; the AUC is not. Scoring a '
+            'weight on the rows that produced it always flatters it, so the number '
+            'reported is cross-validated.' % meta['n'], 70):
+        print('  ' + line)
+    print()
+    print('Written to %s' % path)
+    print('Use it with:  --weights %s' % path)
+    print()
+    print('These weights belong to THIS dataset and THIS outcome definition.')
+    print('Do not carry them to another assay without re-deriving.')
+
+
 def _wrap_finding(severity, message, width=88, lead='  '):
     """Render one finding as '  [HIGH    ] text', wrapped to a hanging indent.
 
@@ -976,6 +1313,13 @@ def main():
                          "'any' (default) reports everything. Almost every sequence rule is "
                          "strategy-independent, so this changes less than you might expect "
                          "-- the report says exactly what it withheld.")
+    ap.add_argument('--derive-weights', metavar='OUT.json',
+                    help='derive per-rule weights from labelled data (needs '
+                         '--label-column) and write them to OUT.json, with a '
+                         'cross-validated estimate of what they are worth')
+    ap.add_argument('--weights', metavar='IN.json',
+                    help='rank sequences using weights produced earlier by '
+                         '--derive-weights. No weights ship with this tool.')
     ap.add_argument('--selftest', action='store_true',
                     help='run the rules against sequences the literature names as '
                          'known-difficult, plus benign controls. Use when no labelled '
@@ -1044,6 +1388,20 @@ def main():
             print()
         return 0
 
+    if args.derive_weights and not args.label_column:
+        sys.exit('--derive-weights needs --label-column: weights are derived from '
+                 'labelled outcomes, never assumed.')
+    if args.weights:
+        global ACTIVE_WEIGHTS, WEIGHTS_META
+        try:
+            with io.open(args.weights, encoding='utf-8') as fh:
+                WEIGHTS_META = json.load(fh)
+        except (IOError, ValueError) as exc:
+            sys.exit('Could not read weights file %s: %s' % (args.weights, exc))
+        ACTIVE_WEIGHTS = WEIGHTS_META.get('weights') or {}
+        if not ACTIVE_WEIGHTS:
+            sys.exit('Weights file %s contains no usable weights.' % args.weights)
+
     if not args.path:
         sys.exit('A file is required unless --selftest is given.')
     if not os.path.exists(args.path):
@@ -1060,6 +1418,17 @@ def main():
             fv = min(counts, key=counts.get)
             print('--failure-value not given; using minority value %r %s\n'
                   % (fv, dict(counts)))
+        if args.derive_weights:
+            meta = derive_weights(pairs, args.label_column, fv)
+            if meta is None:
+                print('Cannot derive weights: need both classes present.',
+                      file=sys.stderr)
+                return 2
+            meta['derived_from'] = args.path
+            with io.open(args.derive_weights, 'w', encoding='utf-8') as fh:
+                fh.write(json.dumps(meta, indent=2, sort_keys=True))
+            report_derived_weights(meta, args.derive_weights)
+            return 0
         calibrate(pairs, args.label_column, fv)
         return 0
 
@@ -1086,9 +1455,29 @@ def main():
     flagged.sort(key=lambda r: (-r['worst'], -len(r['findings'])))
 
     if args.format == 'json':
+        for r in results:
+            fired_rules = [f['rule'] for f in r['findings']]
+            r['worst_consequence'] = (
+                max((rule_consequence(x) for x in fired_rules),
+                    key=lambda c: CONSEQUENCE_ORDER.get(c, 0)) if fired_rules else None)
+            for f in r['findings']:
+                f['consequence'] = rule_consequence(f['rule'])
+                if ACTIVE_WEIGHTS:
+                    f['weight'] = ACTIVE_WEIGHTS.get(f['rule'])
+            if ACTIVE_WEIGHTS:
+                r['weight_score'] = sequence_weight_score(fired_rules)
+                held = set((WEIGHTS_META or {}).get('withheld_untested') or {})
+                held |= set((WEIGHTS_META or {}).get('withheld_inverted') or {})
+                r['unweighted_rules_fired'] = sorted(set(fired_rules) & held)
         json.dump({'source': args.path, 'sequence_field': where,
                    'n_sequences': len(results),
                    'chemistry': ACTIVE_CHEMISTRY,
+                   'weights_provenance': (None if not ACTIVE_WEIGHTS else {
+                       k: (WEIGHTS_META or {}).get(k) for k in
+                       ('derived_from', 'label_column', 'failure_value', 'n',
+                        'base_rate', 'held_out_auc', 'held_out_auc_sd',
+                        'held_out_auc_in_stratum',
+                        'baseline_auc_severity_tier')}),
                    'rules_withheld': withheld_rules,
                    'boc_process_only_hazards': (BOC_PROCESS_ONLY
                                                 if ACTIVE_CHEMISTRY == 'boc' else []),
@@ -1140,6 +1529,88 @@ def main():
     print('Sequences at or above %s: %d of %d (%.1f%%)'
           % (args.min_severity, len(flagged), len(results),
              100.0 * len(flagged) / max(1, len(results))))
+
+    # Consequence classes. Always shown, because they are mechanistic and need no
+    # data -- unlike weights, which need a labelled outcome.
+    worst_cons = {}
+    for r in results:
+        cons = [rule_consequence(f['rule']) for f in r['findings']]
+        if cons:
+            top = max(cons, key=lambda c: CONSEQUENCE_ORDER.get(c, 0))
+            worst_cons[top] = worst_cons.get(top, 0) + 1
+    if worst_cons:
+        print()
+        print('WORST CONSEQUENCE IF IT HAPPENS  (mechanism, not measured impact)')
+        for cons in sorted(worst_cons, key=lambda c: -CONSEQUENCE_ORDER.get(c, 0)):
+            print('  %-10s %6d  %s'
+                  % (cons, worst_cons[cons], CONSEQUENCE_NOTE.get(cons, '')))
+        print()
+        for line in textwrap.wrap(
+                'This ranks how bad the outcome is IF the mechanism fires, not how '
+                'often it does. It needs no data. A measured weight answers the other '
+                'question and needs a labelled outcome: see --derive-weights.', 72):
+            print('  ' + line)
+
+    if ACTIVE_WEIGHTS:
+        print()
+        print('-' * 74)
+        print('WEIGHTED RANKING')
+        print('-' * 74)
+        meta = WEIGHTS_META or {}
+        print('weights derived from : %s' % meta.get('derived_from', '?'))
+        print('outcome they predict : %s = %r'
+              % (meta.get('label_column', '?'), meta.get('failure_value', '?')))
+        if meta.get('held_out_auc') is not None:
+            print('held-out AUC         : %.4f (vs %.4f for severity tiers alone)'
+                  % (meta['held_out_auc'], meta.get('baseline_auc_severity_tier') or 0.0))
+        print()
+        scored = []
+        for r in results:
+            rules_fired = [f['rule'] for f in r['findings']]
+            sc = sequence_weight_score(rules_fired)
+            scored.append((sc or 0.0, r, rules_fired))
+        scored.sort(key=lambda t: -t[0])
+        # Any rule this dataset could not weight. A sequence whose liabilities are
+        # all in here scores low for want of evidence, not for want of risk -- so
+        # it is marked rather than left to look safe.
+        unweighted = set(meta.get('withheld_untested') or {})
+        unweighted |= set(meta.get('withheld_inverted') or {})
+
+        print('  %-30s %7s %4s  %s'
+              % ('SEQUENCE', 'score', 'gap', 'top contributors'))
+        print('  ' + '-' * 68)
+        flagged_gap = []
+        for sc, r, rules_fired in scored[:args.top]:
+            contrib = sorted(((ACTIVE_WEIGHTS.get(x, 0.0), x) for x in rules_fired),
+                             reverse=True)
+            named = ', '.join('%s %.2f' % (x, w) for w, x in contrib[:2] if w > 0)
+            named = named or '(nothing weighted)'
+            if len(named) > 39:
+                named = named[:36] + '...'
+            gaps = sorted(set(rules_fired) & unweighted)
+            seq = r['sequence']
+            if len(seq) > 30:
+                seq = seq[:27] + '...'
+            print('  %-30s %7.2f %4s  %s'
+                  % (seq, sc, ('!' * len(gaps))[:4] if gaps else '', named))
+            if gaps:
+                flagged_gap.append((r['sequence'], gaps))
+
+        if flagged_gap:
+            print()
+            print('  "gap" = a rule fired that this dataset could NOT weight, so the')
+            print('  score above understates that sequence. One mark per such rule:')
+            for seq, gaps in flagged_gap:
+                sq = seq if len(seq) <= 30 else seq[:27] + '...'
+                print('    %-32s %s' % (sq, ', '.join(gaps)))
+
+        zero = sum(1 for sc, _, _ in scored if sc == 0.0)
+        if zero:
+            print()
+            print('  %d of %d sequences score 0: no rule with a derived weight fired.'
+                  % (zero, len(scored)))
+            print('  That is not a clean bill of health. Check the consequence classes')
+            print('  above and the gap marks.')
 
     if not args.summary_only and flagged:
         print()

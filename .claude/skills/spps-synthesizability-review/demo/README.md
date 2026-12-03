@@ -284,6 +284,140 @@ Four readings, all needed:
 
 ---
 
+## 4. Weight the rules — not all factors matter equally
+
+Treating every finding as an equal is wrong. Answering it with one invented number is also
+wrong. The tool splits it into two questions with different evidence.
+
+### Consequence — mechanistic, cited, needs no data
+
+Shown in every scan, labelled or not:
+
+```
+WORST CONSEQUENCE IF IT HAPPENS  (mechanism, not measured impact)
+  LOSS            7  chain cleaved off the resin - no product
+  CAP             2  chain capped irreversibly - cannot grow further
+  ASSEMBLY        1  incomplete coupling / deletion sequences
+```
+
+This is the ordering the catalogue already implied: DKP removes the chain from the resin
+entirely, pyroglutamate caps it permanently, aggregation costs yield and purity. It is
+ordinal, it cites pages, and it needs no dataset.
+
+### Weight — derived from your labelled data, never shipped
+
+```bash
+python3 scripts/scan_peptides.py mydata.csv --label-column outcome --derive-weights w.json
+```
+
+```
+  RULE                             weight  consequence if it fires
+  --------------------------------------------------------------------
+  agg.hydrophobic_window             2.19  ASSEMBLY
+  agg.no_disruptor_window            1.38  ASSEMBLY
+  agg.sheet_propensity_window        1.33  ASSEMBLY
+  agg.h_stretch                      1.16  ASSEMBLY
+  agg.beta_branched_run              0.93  ASSEMBLY
+  agg.pseudoproline_site             0.58  ASSEMBLY
+  side.diketopiperazine              0.46  LOSS
+  agg.anchor_zone                    0.39  ASSEMBLY
+  side.aspartimide                   0.37  PURITY
+  side.disulfide                     0.34  PURITY
+```
+
+**Look at `side.diketopiperazine`.** Consequence `LOSS` — it cleaves the peptide off the resin
+— yet it derives a weight *below six merely-`ASSEMBLY` rules*. That is not a contradiction to
+smooth over; it is **survivorship**. This label is MS1 crude purity, and a peptide DKP
+destroyed is **absent from the spectrum**, not present-but-impure. The assay cannot count the
+chains it lost. A derived weight therefore systematically under-weights the worst consequence
+classes, which is precisely why the two quantities are kept apart.
+
+### It refuses to weight two kinds of rule, and says so
+
+```
+WITHHELD - fires MORE on successes, so a weight would be backwards:
+  agg.length                     fires   58, lift 0.52
+  side.arg_lactam                fires  923, lift 0.58
+  side.racemization              fires  634, lift 0.91
+  stability.deamidation          fires  145, lift 0.40
+```
+
+Clamped to zero, never negative. On an MS-derived label the usual cause is the **detector**:
+basic residues ionise well in positive-mode ESI, so Arg-rich peptides measure as purer. A
+negative weight would have the tool advise **adding arginine to improve a synthesis** — the
+opposite of the chemistry, since Arg δ-lactam causes substoichiometric coupling and des-Arg
+deletion peptides.
+
+**The clamp costs accuracy and the number is stated:** trusting the inverted sign held out at
+**0.7125** against **0.7057** clamped. Paying 0.007 AUC not to encode a detector artifact as
+chemistry is a trade, not a free win, and you can disagree with it now that you can see it.
+
+Rules with too few firing rows are withheld separately — `agg.homopolymer_run` on 3 rows,
+`side.cterm_cys` on 16. **Untested, not refuted.**
+
+### What the weighting is worth
+
+```
+  held-out AUC  0.7056  +-0.0018   (5-fold CV x 5 seeds)
+  the thing it beats: severity tiers alone, AUC 0.5975
+  gain over mechanism-assigned tiers: +0.1081
+  held-out AUC within length == 15: 0.6785
+```
+
+Cross-validated, not fitted — a weight scored on the rows that produced it always flatters
+itself. **+0.108 AUC over the severity tiers, and +0.093 inside a single-length cohort**, so
+the gain is not the length sub-library again.
+
+The tiers deserved replacing: on this data their ordering was not even monotone, with MEDIUM
+at 0.78× base rate sitting *below* LOW at 0.90×. Severity is assigned from mechanism, so it
+was never built to rank measured impact.
+
+### The failure mode, visible in the demo file
+
+```bash
+python3 scripts/scan_peptides.py demo/example.fasta --weights w.json
+```
+
+```
+  SEQUENCE                         score  gap  top contributors
+  --------------------------------------------------------------------
+  VQLLLLSIDYING                     7.56    !  agg.hydrophobic_window 2.19, agg.no_...
+  AAAAAAAAAA                        3.57    !  agg.hydrophobic_window 2.19, agg.no_...
+  VQAAIDYING                        0.92    !  side.diketopiperazine 0.46, agg.anch...
+  EEKKEEKKEEKK                      0.16       side.pyroglutamate 0.16
+  YGRKKRRQRRRC                      0.15  !!!  side.oxidation 0.15
+  AGSGAGSGAK                        0.00       (nothing weighted)
+```
+
+Three of these are alarming until you read the `gap` column:
+
+| Sequence | Score | What it actually is |
+|---|---|---|
+| `VQAAIDYING` | 0.92 | **ACP(65–74)**, the standard difficult-coupling benchmark |
+| `YGRKKRRQRRRC` | 0.15 | C-terminal Cys, consequence `CAP`; its rule was withheld as untested |
+| `AAAAAAAAAA` | 3.57 | **Decaalanine**; its own `agg.homopolymer_run` contributed **nothing** |
+
+`gap` marks a rule that fired but **could not be weighted on this data**, one mark per rule,
+with the rules named underneath. So these score low for want of evidence, not want of risk —
+and the output says that in as many words:
+
+```
+  1 of 11 sequences score 0: no rule with a derived weight fired.
+  That is not a clean bill of health. Check the consequence classes
+  above and the gap marks.
+```
+
+**This is the part to show a skeptic.** A weighting scheme that quietly ranked decaalanine and
+ACP(65–74) as low-risk would be worse than no weighting at all. The tool cannot avoid the gap
+— the data genuinely cannot weight those rules — so it makes the gap impossible to miss.
+
+Weights live in a JSON file carrying their own provenance: which dataset, which outcome
+column, which failure value, the held-out AUC, and every withheld rule with its lift. They
+belong to that dataset and that outcome definition. **Do not carry them to another assay
+without re-deriving.**
+
+---
+
 ## What to try next
 
 | Goal | Command |
@@ -291,6 +425,8 @@ Four readings, all needed:
 | Check the rules still behave after an edit | `--selftest` |
 | Screen a candidate set before synthesis | `scan_peptides.py peptides.fasta` |
 | Find out which rules work on *your* assay | `--label-column <col>` |
+| Weight the rules by measured impact | `--label-column <col> --derive-weights w.json` |
+| Rank candidates with those weights | `--weights w.json` |
 | Feed another tool | `--format json` |
 | See every option | `--help` |
 

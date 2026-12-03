@@ -50,7 +50,7 @@ wait_() { if [ "$PAUSE" = "1" ]; then printf '\n\033[2m   [Enter to continue]\03
 
 clear 2>/dev/null || true
 head2 "SPPS SYNTHESIZABILITY REVIEW" "Finding what affects peptide synthesis in any given content"
-say "Three modes, plus the strategy filter. Everything below is live — nothing recorded."
+say "Four modes, plus the strategy filter. Everything below is live — nothing recorded."
 wait_
 
 # ─────────────────────────────── 1
@@ -128,6 +128,47 @@ else
 fi
 
 # ─────────────────────────────── close
+# ─────────────────────────────── 4
+if [ -n "$LABELLED" ] && [ -f "$LABELLED" ]; then
+  head2 "MODE 4 — Weight the rules" "Not all factors matter equally. Derive how much; don't guess."
+  WJ="$(mktemp -t spps-weights-XXXXXX 2>/dev/null || echo /tmp/spps-weights.json)"
+  cmd "python3 $SCAN $LABELLED --label-column $LABELCOL --derive-weights w.json"
+  DERIVED="$("$PY" "$SCAN" "$LABELLED" --label-column "$LABELCOL" --derive-weights "$WJ" 2>&1)"
+  printf '%s\n' "$DERIVED" | sed -n '/RULE  *weight/,/^$/p' | head -12
+  say "Weight = lift - 1, derived from THIS outcome. Nothing is shipped."
+  say "Note side.diketopiperazine: consequence LOSS, but weight below six"
+  say "merely-ASSEMBLY rules. The assay cannot count the chains DKP destroyed."
+  wait_
+
+  printf '%s\n' "$DERIVED" | sed -n '/WITHHELD - fires MORE/,/trusting it either way/p' | head -14
+  say "It REFUSES to weight an inverted rule. Arg lactam at lift 0.58 would get a"
+  say "negative weight - the tool would advise adding arginine to fix a synthesis."
+  say "That clamp costs 0.007 AUC. Stating the cost is the point."
+  wait_
+
+  printf '%s\n' "$DERIVED" | sed -n '/WHAT THE WEIGHTS ARE WORTH/,/ranking the sub-library/p' | head -14
+  say "Held-out, not fitted. 0.706 against 0.598 for the severity tiers it"
+  say "replaces, and it HOLDS inside the length-15 cohort - so it is not the cohort."
+  wait_
+
+  cmd "python3 $SCAN demo/example.fasta --weights w.json"
+  "$PY" "$SCAN" demo/example.fasta --weights "$WJ" 2>&1 \
+    | sed -n '/WEIGHTED RANKING/,/clean bill of health/p' | head -34
+  say "Now the honest part. ACP(65-74), a literature difficult benchmark, scores"
+  say "0.92. The C-terminal Cys construct scores 0.15. Decaalanine's OWN rule"
+  say "contributed nothing. All three carry a 'gap' mark naming the rule that"
+  say "could not be weighted. A low score is NOT a clean bill of health."
+  wait_
+  rm -f "$WJ"
+else
+  head2 "MODE 4 — Weight the rules" "SKIPPED: needs the same labelled dataset."
+  say "Weights are DERIVED, never shipped:"
+  say "  --label-column outcome --derive-weights w.json   then   --weights w.json"
+  say "Consequence classes need no data and appear in every scan."
+  wait_
+fi
+
+# ─────────────────────────────── close
 head2 "WHAT TO TAKE AWAY" ""
 cat <<'TXT'
   1. No hardcoded effect sizes. Predictive power belongs to a dataset and its
@@ -136,7 +177,15 @@ cat <<'TXT'
   2. Thresholds come from mechanism, not fitting. A rule that cannot be tested
      on your data is reported as UNTESTED, never retuned until it fires.
 
-  3. Severity tiers are measured against the base rate, not asserted.
+  3. Severity tiers are measured against the base rate, not asserted - and on
+     the one labelled set they were not even monotone, which is the reason to
+     derive weights rather than trust the tiers.
+
+  4. Weight is TWO questions, kept apart. CONSEQUENCE (if it fires, how bad?)
+     is mechanistic and cited. WEIGHT (how much does it move your label?) is
+     derived from your data, never shipped. They disagree for a measurable
+     reason: an MS-purity label cannot see a chain that was never made, so
+     derived weights under-weight the worst consequences.
 
   4. Weak results are classified: untested, degenerate, invisible to the
      outcome measure, or refuted — in that order of likelihood.

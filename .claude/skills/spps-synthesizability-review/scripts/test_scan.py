@@ -30,6 +30,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 SCAN = [sys.executable, os.path.join('scripts', 'scan_peptides.py')]
 FASTA = os.path.join('demo', 'example.fasta')
@@ -163,6 +164,107 @@ def main():
           'CAUTION' in out)
     rc, out, err = run(['--selftest'])
     check('self-test gives no such warning when unfiltered', 'CAUTION' not in out)
+
+    # --- weighting: derived, never assumed ------------------------------------------
+    # Built on a synthetic set so the test does not need the project's data, and so
+    # the right answer is known in advance: hydrophobic-run sequences are labelled
+    # failures, benign ones are not.
+    import json as _json
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix='scan-weights-')
+    csv_path = os.path.join(tmp, 'labelled.csv')
+    with io.open(csv_path, 'w', encoding='utf-8') as fh:
+        fh.write('sequence,outcome\n')
+        hard = ['VQLLLLIDYING', 'QLLLLVDGKP', 'VQLLLLSIDYING', 'AILVAILVAILV',
+                'LLLLVVVVIIII', 'VQLLLLIDYINGK']
+        easy = ['AGSGAGSGAK', 'EEKKEEKKEEKK', 'GSGSGSGSGS', 'KEKEKEKEKE',
+                'SGSGKEKEGS', 'AGSGKEKEGSGS']
+        for i in range(30):
+            fh.write('%s,fail\n' % hard[i % len(hard)])
+            fh.write('%s,ok\n' % easy[i % len(easy)])
+        # a handful of failures carrying a rare rule, too few to weight
+        for i in range(2):
+            fh.write('AAAAAAAAAA,fail\n')
+
+    wpath = os.path.join(tmp, 'w.json')
+    rc, out, err = run([csv_path, '--label-column', 'outcome',
+                        '--failure-value', 'fail', '--derive-weights', wpath])
+    check('--derive-weights exits 0', rc == 0, err[-200:])
+    check('--derive-weights wrote a file', os.path.exists(wpath))
+
+    if os.path.exists(wpath):
+        with io.open(wpath, encoding='utf-8') as fh:
+            meta = _json.load(fh)
+        w = meta.get('weights', {})
+        check('derived at least one weight', len(w) > 0)
+        check('no derived weight is negative',
+              all(v >= 0 for v in w.values()),
+              'negatives: %r' % {k: v for k, v in w.items() if v < 0})
+        check('withheld rules carry no weight',
+              not (set(meta.get('withheld_untested', {})) & set(w))
+              and not (set(meta.get('withheld_inverted', {})) & set(w)))
+        check('a rare rule was withheld as untested',
+              'agg.homopolymer_run' in meta.get('withheld_untested', {}),
+              'untested = %r' % sorted(meta.get('withheld_untested', {})))
+        # the planted signal must come back out
+        check('recovered the planted hydrophobic signal',
+              w.get('agg.hydrophobic_window', 0) > 0
+              or w.get('agg.h_stretch', 0) > 0,
+              'weights = %r' % w)
+        check('reports a cross-validated AUC, not a fitted one',
+              meta.get('held_out_auc') is not None and meta.get('cv'))
+        check('reports the baseline it must beat',
+              meta.get('baseline_auc_severity_tier') is not None)
+        check('records which outcome the weights predict',
+              meta.get('label_column') == 'outcome'
+              and meta.get('failure_value') == 'fail')
+
+        # --- using them ---------------------------------------------------------
+        rc, out, err = run([FASTA, '--weights', wpath])
+        check('--weights exits 0', rc == 0, err[-200:])
+        check('--weights prints a ranking', 'WEIGHTED RANKING' in out)
+        check('--weights names where they came from', 'derived from' in out)
+
+        rc, out, err = run([FASTA, '--weights', wpath, '--format', 'json'])
+        try:
+            doc = _json.loads(out)
+            check('json parses with weights loaded', True)
+            check('json carries weight provenance',
+                  doc.get('weights_provenance', {}).get('label_column') == 'outcome')
+            scored = [r for r in doc['results'] if 'weight_score' in r]
+            check('json carries a per-sequence score', len(scored) == doc['n_sequences'])
+            check('json names unweighted rules that fired',
+                  all('unweighted_rules_fired' in r for r in doc['results']))
+            check('every finding carries a consequence class',
+                  all(f.get('consequence') for r in doc['results']
+                      for f in r['findings']))
+        except ValueError as exc:
+            check('json parses with weights loaded', False, str(exc))
+
+        rc, out, err = run([FASTA, '--weights', wpath])
+        longest = max([len(l) for l in out.splitlines()] or [0])
+        check('weighted output stays under 100 chars', longest <= 100,
+              'longest %d' % longest)
+
+    # weights must never be assumed
+    rc, out, err = run([FASTA, '--derive-weights', os.path.join(tmp, 'x.json')])
+    check('--derive-weights without --label-column is refused', rc != 0)
+    rc, out, err = run([FASTA, '--weights', os.path.join(tmp, 'nope.json')])
+    check('a missing weights file is refused', rc != 0)
+
+    # consequence classes need no data, so they show up unweighted too
+    rc, out, err = run([FASTA])
+    check('consequence classes shown without any weights',
+          'WORST CONSEQUENCE IF IT HAPPENS' in out)
+    check('no ranking claimed without weights', 'WEIGHTED RANKING' not in out)
+
+    # every rule the scanner can emit must be classified
+    import scan_peptides as _SP
+    check('every rule has a consequence class',
+          not (set(_SP.RULE_CATEGORY) - set(_SP.RULE_CONSEQUENCE)),
+          'missing: %r' % sorted(set(_SP.RULE_CATEGORY) - set(_SP.RULE_CONSEQUENCE)))
+    check('every consequence class has an order',
+          set(_SP.RULE_CONSEQUENCE.values()) <= set(_SP.CONSEQUENCE_ORDER))
 
     print()
     if _fails:

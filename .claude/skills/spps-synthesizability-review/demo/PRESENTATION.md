@@ -70,7 +70,7 @@ Four things an agent gets:
 
 ---
 
-## 3. Live demo (5 min)
+## 3. Live demo (7 min; 5 with the marked cuts)
 
 `bash demo/run_demo.sh --pause`
 
@@ -177,6 +177,55 @@ restraint — the obvious move was to tag a dozen features "Fmoc" and claim a fe
 
 ---
 
+### Mode 4 — weight the rules (90 s) ← **the second-strongest card**
+
+> "A reviewer will say: you treat every factor as equal. Correct, and that was wrong. But the
+> fix is not to invent numbers. 'How much does this matter' is **two** questions."
+
+> "**Consequence** is mechanistic and cited: diketopiperazine cleaves the chain off the resin,
+> so `LOSS`; aspartimide leaves a by-product next to the target, so `PURITY`. Needs no data.
+> **Weight** is how much it moves *your* label, derived by `--derive-weights`. Nothing ships."
+
+Then show the derived table and **point at one row**:
+
+> "Diketopiperazine. Consequence `LOSS` — total loss of the chain — and it derives a weight
+> *below six aggregation rules*. That is not a bug, it is **survivorship**. The label is MS1
+> crude purity, and a peptide DKP destroyed is absent from the spectrum, not impure in it. The
+> assay cannot count what it lost. That is exactly why I did not collapse the two numbers into
+> one."
+
+Then the refusal, and **state the price**:
+
+> "Arginine lactam comes out at lift 0.58 — it fires *more* on successes. I clamp that to
+> zero instead of giving it a negative weight, because basic residues ionise well in ESI and
+> this label is MS-derived, so the 'effect' is probably the detector. A negative weight would
+> make this tool tell a chemist to **add arginine to fix a synthesis**. The clamp costs
+> **0.007 AUC** — 0.7125 unclamped against 0.7057 clamped. I am telling you the price rather
+> than hiding it."
+
+Then the numbers:
+
+> "Held out, not fitted: **0.706 against 0.598** for the severity tiers it replaces, and
+> **0.679 against 0.585** inside the length-15 cohort — so the gain is not the cohort again.
+> The tiers deserved replacing: their ordering was not even monotone."
+
+**[CUT FOR 6 MIN: show only the derived table and the DKP row. Skip the clamp and the AUCs.]**
+
+### The slide to linger on, if they are skeptical
+
+The `gap` column, on the demo file:
+
+| Sequence | Score | What it is |
+|---|---|---|
+| `VQAAIDYING` | 0.92 | ACP(65–74), the standard difficult-coupling benchmark |
+| `YGRKKRRQRRRC` | 0.15 | C-terminal Cys, consequence `CAP` — rule withheld as untested |
+| `AAAAAAAAAA` | 3.57 | Decaalanine; its **own** rule contributed nothing |
+
+> "A weighting that quietly ranked decaalanine and ACP(65–74) as low-risk would be worse than
+> no weighting at all. I cannot fix it — this dataset genuinely cannot weight those rules. So
+> the tool marks every one of them and prints, in as many words, that a score of zero is not a
+> clean bill of health."
+
 ## 4. How it was validated (3 min) — your strongest card
 
 > "Three rounds, each on a source the skill had not been built from. Each found real defects,
@@ -217,8 +266,14 @@ restraint — the obvious move was to tag a dozen features "Fmoc" and claim a fe
 - The Fmoc/Boc split rests on **one reference work's chapter structure**, and three of its
   Fmoc-specific entries are Fmoc-associated by convention, not by a mechanism that *requires*
   base deprotection. That is a weaker claim than the C-terminal Cys case and is labelled so.
-- **26 of ~46 catalogue claims carry a verified page citation.** The rest say they don't.
-  Absence of a reference is the mark — I didn't manufacture any.
+- **51 citation instances across 24 pages and 9 chapter sections**, each checked against the
+  source; two claims are tagged `[uncited]`. Absence of a reference is the mark — I didn't
+  manufacture any.
+- **The weights come from one dataset and one outcome definition.** Held-out AUC 0.706 is for
+  MS1 crude purity on 1771 peptides from one source. It is not a number for your assay, which
+  is why the tool ships none and makes you derive your own.
+- **Six of nineteen rules could not be weighted at all** on that data — two for too few rows,
+  four for an inverted lift. The tool marks the gap; it cannot fill it.
 - **Evidence base skews short.** Therapeutic peptides run 30–40 residues; much of this
   transfers only partly.
 
@@ -281,6 +336,20 @@ restraint — the obvious move was to tag a dozen features "Fmoc" and claim a fe
 > skill arm on several findings. The skill arm won on the things that came from reading the
 > primary literature: separating aggregation from cumulative yield, stratifying before
 > believing a feature, and reading absence of signal as a statement about the assay.
+
+**"Aren't your weights just made up?"**
+> No, and that is the one thing I was most careful about. There are **no** weights in the
+> tool. `--derive-weights` computes them from your labelled data, writes them to a JSON file
+> with their own provenance — which dataset, which outcome column, which failure value, the
+> cross-validated AUC, every withheld rule and its lift — and the file says not to carry them
+> to another assay. What I did author is the **consequence** ordering, and that is ordinal and
+> cited: chain-off-the-resin outranks a by-product. No number invented.
+
+**"Why not just one risk score?"**
+> Because the two components disagree, and the disagreement is the useful part. Measured: the
+> only `LOSS`-class rule derived a weight below six `ASSEMBLY` rules, because an MS-purity
+> label cannot see a chain that was never completed. One number would have hidden that. Two
+> numbers make a reviewer ask the right question.
 
 **"What would you do next?"**
 > Pressure-test the wording — that's the one methodological gap I know about and haven't

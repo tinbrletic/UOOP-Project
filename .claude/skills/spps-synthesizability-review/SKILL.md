@@ -173,6 +173,9 @@ python scripts/scan_peptides.py <file>                        # CSV/TSV/XLSX/FAS
 python scripts/scan_peptides.py <file> --label-column <col>   # calibrate on your own data
 python scripts/scan_peptides.py --selftest                    # known-difficult + controls
 python scripts/scan_peptides.py <file> --chemistry fmoc        # Fmoc-specific rules only
+python scripts/scan_peptides.py <f> --label-column <c> \
+        --derive-weights w.json                                # weight rules from YOUR data
+python scripts/scan_peptides.py <file> --weights w.json        # rank using those weights
 ```
 
 Output splits into **chain-assembly difficulty** and **process liabilities**, which answer
@@ -184,6 +187,43 @@ withheld** rather than narrowing silently; under `--chemistry boc` it also lists
 process-level Boc hazards no sequence rule can catch. The default is `any` deliberately: a
 withheld rule you did not ask about is worse than a superset you can read the tags on. Pass
 it when the source states its strategy; leave it alone when the source does not.
+
+### Not all factors weigh the same — and "how much" is two questions
+
+Never present findings as a flat list of equals. But do not answer with one number either.
+Separate them, because they have different evidence and different failure modes:
+
+- **Consequence** — if this mechanism fires, how bad is the outcome? Mechanistic, cited,
+  needs no data. `LOSS` (chain cleaved off the resin, no product) > `CAP` (capped, cannot
+  grow) > `ASSEMBLY` (incomplete coupling, deletions) > `PURITY` (by-product alongside the
+  target) > `STABILITY` (post-synthesis). `ARTIFACT` is not a damage level — it says the
+  input or the measurement is suspect.
+- **Weight** — on this dataset and this outcome measure, how much does it move the label?
+  Derived, never assumed. `--derive-weights` computes it; nothing is shipped.
+
+**The survivorship trap, and it is the important one.** A crude-purity or MS-abundance label
+cannot see a chain that was never completed — a peptide destroyed by DKP is *absent from the
+spectrum*, not present-but-impure. So a derived weight systematically under-weights the worst
+consequence classes. Measured: on one labelled set the single `LOSS`-class rule derived a
+weight of 0.46, below six merely-`ASSEMBLY` rules. **Never let a measured weight be the only
+thing ranking a sequence; the consequence class is the check on it.**
+
+When you report weights, carry three things with them or they mislead:
+
+1. **Which outcome they predict.** A weight for MS1 crude purity is not a weight for isolated
+   yield. Weights do not transfer between assays.
+2. **A held-out number, not a fitted one.** A weight scored on the rows that produced it
+   always flatters itself.
+3. **What could not be weighted.** A rule that fired but had too few rows, or whose lift
+   inverted, leaves a *gap*: the sequence scores low for want of evidence, not want of risk.
+   A score of zero is not a clean bill of health.
+
+Two refusals are deliberate and worth defending if challenged. A rule expecting under ~5
+failures among its firing rows gets **no** weight rather than one derived from three rows. And
+a lift below 1.0 is clamped to zero rather than made negative — on MS-derived labels the usual
+cause is the detector, not the chemistry, and a negative weight would have the tool advise
+adding arginine to improve a synthesis. That clamp costs ~0.007 AUC; say so rather than hide
+it.
 
 ### Reading a weak result: untested, degenerate, invisible — rarely refuted
 
