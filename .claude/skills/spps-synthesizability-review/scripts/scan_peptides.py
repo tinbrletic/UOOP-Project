@@ -1457,9 +1457,17 @@ def main():
     if args.format == 'json':
         for r in results:
             fired_rules = [f['rule'] for f in r['findings']]
+            keep = [f['rule'] for f in r['findings']
+                    if SEV_ORDER[f['severity']] >= floor]
             r['worst_consequence'] = (
+                max((rule_consequence(x) for x in keep),
+                    key=lambda c: CONSEQUENCE_ORDER.get(c, 0)) if keep else None)
+            # Ungated, for a consumer that wants every class regardless of how
+            # weakly it was indicated. Not the same question.
+            r['worst_consequence_any_severity'] = (
                 max((rule_consequence(x) for x in fired_rules),
                     key=lambda c: CONSEQUENCE_ORDER.get(c, 0)) if fired_rules else None)
+            r['consequence_severity_floor'] = args.min_severity
             for f in r['findings']:
                 f['consequence'] = rule_consequence(f['rule'])
                 if ACTIVE_WEIGHTS:
@@ -1532,23 +1540,45 @@ def main():
 
     # Consequence classes. Always shown, because they are mechanistic and need no
     # data -- unlike weights, which need a labelled outcome.
-    worst_cons = {}
+    # A consequence class says how bad the outcome is IF the mechanism fires. It
+    # carries no confidence of its own, so rolling it up over EVERY finding lets a
+    # LOW-severity hit promote a sequence to a severe class. Gated on the same
+    # floor as the listing.
+    worst_cons, demoted = {}, {}
     for r in results:
-        cons = [rule_consequence(f['rule']) for f in r['findings']]
-        if cons:
-            top = max(cons, key=lambda c: CONSEQUENCE_ORDER.get(c, 0))
+        keep = [f for f in r['findings'] if SEV_ORDER[f['severity']] >= floor]
+        if keep:
+            top = max((rule_consequence(f['rule']) for f in keep),
+                      key=lambda c: CONSEQUENCE_ORDER.get(c, 0))
             worst_cons[top] = worst_cons.get(top, 0) + 1
-    if worst_cons:
+        elif r['findings']:
+            top = max((rule_consequence(f['rule']) for f in r['findings']),
+                      key=lambda c: CONSEQUENCE_ORDER.get(c, 0))
+            demoted[top] = demoted.get(top, 0) + 1
+    if worst_cons or demoted:
         print()
-        print('WORST CONSEQUENCE IF IT HAPPENS  (mechanism, not measured impact)')
+        print('WORST CONSEQUENCE IF IT HAPPENS  (%s and above; mechanism, not '
+              'measured impact)' % args.min_severity)
         for cons in sorted(worst_cons, key=lambda c: -CONSEQUENCE_ORDER.get(c, 0)):
             print('  %-10s %6d  %s'
                   % (cons, worst_cons[cons], CONSEQUENCE_NOTE.get(cons, '')))
+        if not worst_cons:
+            print('  (none at or above %s)' % args.min_severity)
+        if demoted:
+            print()
+            tot = sum(demoted.values())
+            print('  %d more sequence(s) fire only BELOW %s. Not counted above:'
+                  % (tot, args.min_severity))
+            for cons in sorted(demoted, key=lambda c: -CONSEQUENCE_ORDER.get(c, 0)):
+                print('    would be %-10s %4d' % (cons, demoted[cons]))
         print()
         for line in textwrap.wrap(
-                'This ranks how bad the outcome is IF the mechanism fires, not how '
-                'often it does. It needs no data. A measured weight answers the other '
-                'question and needs a labelled outcome: see --derive-weights.', 72):
+                'A consequence class says how bad the outcome is IF the mechanism '
+                'fires. It carries no confidence of its own, so it is gated on the '
+                'severity floor -- otherwise one LOW finding would promote a sequence '
+                'to a severe class. It needs no data. A measured weight answers the '
+                'other question and needs a labelled outcome: see --derive-weights.',
+                72):
             print('  ' + line)
 
     if ACTIVE_WEIGHTS:

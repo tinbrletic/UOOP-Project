@@ -315,6 +315,28 @@ The weighting tests build their own synthetic labelled set with a planted signal
 depending on the project's data, so the skill stays standalone and the expected answer is
 known in advance.
 
+### A defect found while demonstrating the feature
+
+Walking through a run to document it surfaced two faults in the consequence roll-up, both the
+same mistake: **a consequence class carries no confidence of its own**, and the roll-up
+ignored severity.
+
+1. `EEKKEEKKEEKK`, a deliberately benign control, reported `worst_consequence: CAP` on the
+   strength of a single **LOW**-severity pyroglutamate finding (it starts with Glu, which the
+   rule treats as lower risk than Gln).
+2. **5 of the 7 `LOSS` findings on the demo set were MEDIUM severity** — the
+   Gly-in-C-terminal-dipeptide variant of the DKP rule. MEDIUM was measured at 0.78× base
+   rate, below base. So the headline read `LOSS 7` while resting mostly on the weakest tier.
+
+The roll-up is now gated on the same severity floor as the listing (`LOSS` 7 → 2), sequences
+firing only below the floor are counted separately rather than promoted or dropped, and the
+floor is named in the output and recorded in the JSON. Covered by a test and by a ninth
+mutation.
+
+Worth noting what did **not** need changing: the per-finding `consequence` field was always
+correct, because a single finding has both a class and a severity. Only the roll-up, which
+discarded the severity, was wrong.
+
 ### What this round does not establish
 
 - **One dataset, one outcome definition.** Every number here is MS1 crude purity on 1771

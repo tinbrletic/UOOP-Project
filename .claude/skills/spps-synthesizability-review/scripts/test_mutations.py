@@ -81,6 +81,13 @@ MUTATIONS = [
         'no line over 100 chars: demo/example.fasta',
     ),
     (
+        'consequence roll-up no longer gated on severity',
+        """            keep = [f['rule'] for f in r['findings']
+                    if SEV_ORDER[f['severity']] >= floor]""",
+        """            keep = [f['rule'] for f in r['findings']]""",
+        'a sequence firing only below HIGH claims no consequence',
+    ),
+    (
         'chemistry filter not applied to findings',
         """    if ACTIVE_CHEMISTRY != 'any':
         findings = [f for f in findings

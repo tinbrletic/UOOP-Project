@@ -258,6 +258,47 @@ def main():
           'WORST CONSEQUENCE IF IT HAPPENS' in out)
     check('no ranking claimed without weights', 'WEIGHTED RANKING' not in out)
 
+    # --- a consequence class must not outrank its own evidence ----------------------
+    # A consequence says how bad the outcome is IF the mechanism fires; it carries no
+    # confidence. Rolled up ungated, one LOW finding promoted a benign control to the
+    # second-worst class (CAP), and 5 of 7 LOSS findings were MEDIUM -- a tier measured
+    # at 0.78x base rate. The roll-up is gated on the severity floor.
+    rc, out, err = run([FASTA, '--format', 'json'])
+    try:
+        doc = _json.loads(out)
+        low_only = [r for r in doc['results']
+                    if r['findings']
+                    and all(f['severity'] in ('INFO', 'LOW', 'MEDIUM')
+                            for f in r['findings'])]
+        check('a sequence firing only below HIGH claims no consequence',
+              all(r['worst_consequence'] is None for r in low_only),
+              'offenders: %r' % [(r['sequence'], r['worst_consequence'])
+                                 for r in low_only if r['worst_consequence']])
+        check('the ungated class is still reported separately',
+              all('worst_consequence_any_severity' in r for r in doc['results'])
+              and any(r['worst_consequence'] is None
+                      and r['worst_consequence_any_severity'] for r in doc['results']))
+        check('the floor the gate used is stated',
+              all(r.get('consequence_severity_floor') for r in doc['results']))
+    except ValueError as exc:
+        check('json parses for the consequence gate check', False, str(exc))
+
+    # lowering the floor must bring the gated class back
+    rc, out, err = run([FASTA, '--min-severity', 'LOW', '--format', 'json'])
+    try:
+        doc2 = _json.loads(out)
+        gated_in = [r for r in doc2['results'] if r['worst_consequence']]
+        check('lowering --min-severity admits the weaker findings',
+              len(gated_in) > len([r for r in _json.loads(
+                  run([FASTA, '--format', 'json'])[1])['results']
+                  if r['worst_consequence']]))
+    except ValueError as exc:
+        check('json parses at --min-severity LOW', False, str(exc))
+
+    rc, out, err = run([FASTA])
+    check('the consequence block names its floor',
+          'HIGH and above' in out)
+
     # every rule the scanner can emit must be classified
     import scan_peptides as _SP
     check('every rule has a consequence class',

@@ -294,15 +294,32 @@ wrong. The tool splits it into two questions with different evidence.
 Shown in every scan, labelled or not:
 
 ```
-WORST CONSEQUENCE IF IT HAPPENS  (mechanism, not measured impact)
-  LOSS            7  chain cleaved off the resin - no product
-  CAP             2  chain capped irreversibly - cannot grow further
-  ASSEMBLY        1  incomplete coupling / deletion sequences
+WORST CONSEQUENCE IF IT HAPPENS  (HIGH and above; mechanism, not measured impact)
+  LOSS            2  chain cleaved off the resin - no product
+  CAP             1  chain capped irreversibly - cannot grow further
+  ASSEMBLY        5  incomplete coupling / deletion sequences
+  PURITY          1  by-product alongside the target
+
+  1 more sequence(s) fire only BELOW HIGH. Not counted above:
+    would be CAP           1
 ```
 
 This is the ordering the catalogue already implied: DKP removes the chain from the resin
 entirely, pyroglutamate caps it permanently, aggregation costs yield and purity. It is
 ordinal, it cites pages, and it needs no dataset.
+
+**Note the severity gate, which was added because the first version was wrong.** A
+consequence class says how bad the outcome is *if* the mechanism fires — it carries no
+confidence of its own. Rolled up over every finding regardless of severity, one LOW-severity
+pyroglutamate hit promoted `EEKKEEKKEEKK`, a deliberately benign control, to `CAP`; and 5 of
+7 `LOSS` findings were MEDIUM — a tier measured at **0.78× base rate** on real data. So the
+headline said `LOSS 7` on the strength of mostly-weak evidence. The roll-up is now gated on
+the same floor as the listing, and sequences that fire only below it are counted separately
+rather than silently promoted or silently dropped. `--min-severity LOW` brings them back in.
+
+In JSON, `worst_consequence` respects the floor, `worst_consequence_any_severity` is the
+ungated value for a consumer that wants it, and `consequence_severity_floor` records which
+floor was applied.
 
 ### Weight — derived from your labelled data, never shipped
 
