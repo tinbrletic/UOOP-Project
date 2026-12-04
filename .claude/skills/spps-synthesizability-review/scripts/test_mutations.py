@@ -76,8 +76,11 @@ MUTATIONS = [
     ),
     (
         'finding text no longer wrapped (445-character lines)',
-        """                    print(_wrap_finding(f['severity'], f['message']))""",
-        """                    print('  [%-8s] %s' % (f['severity'], f['message']))""",
+        """                    print(_wrap_finding(f['severity'], f['message'],
+                                        rule=f['rule']))""",
+        """                    print('  [%-8s] %s  %s'
+                          % (f['severity'], f['message'],
+                             source_line(f['rule'])))""",
         'no line over 100 chars: demo/example.fasta',
     ),
     (
@@ -104,6 +107,25 @@ MUTATIONS = [
         """        if cons == 0:""",
         """        if cons != 0:""",
         'every non-artifact rule has an impact prior',
+    ),
+    (
+        'findings printed without their source',
+        """                    print(_wrap_finding(f['severity'], f['message'],
+                                        rule=f['rule']))""",
+        """                    print(_wrap_finding(f['severity'], f['message']))""",
+        'every printed finding is followed by its source',
+    ),
+    (
+        'source line no longer leads with the catalogue section',
+        """        return 'src: catalogue %s | %s' % (sect, cite)""",
+        """        return 'src: %s [catalogue %s]' % (cite, sect)""",
+        'the source line leads with the catalogue section',
+    ),
+    (
+        'a rule loses its recorded source',
+        """    'side.pyroglutamate':          ('GPT p65', '1.5'),""",
+        """""",
+        'every rule has a recorded source',
     ),
     (
         'chemistry filter not applied to findings',

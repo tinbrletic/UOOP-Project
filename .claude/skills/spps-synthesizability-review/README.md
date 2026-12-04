@@ -82,6 +82,9 @@ python3 scripts/test_mutations.py
 
 # check the docs: every output block in demo/README.md still matches live output
 python3 scripts/verify_docs.py
+
+# audit the rule set itself: where every rule came from, grouped by strength
+python3 scripts/scan_peptides.py --list-sources
 ```
 
 `--help` for all options.
@@ -116,6 +119,19 @@ See [`demo/README.md`](demo/README.md) for the written walkthrough, and
 ## Design commitments
 
 These are the choices that shaped it, and the ones worth arguing with:
+
+**Every finding carries its own source.** A reviewer should be able to check a claim without
+reading a 9800-word catalogue, so each finding is followed by a `src:` line naming the page or
+the source type and the catalogue section to look in. Twelve of the twenty-one rules rest on a
+page that can be opened; seven rest on a source *type* with no page behind it and **say so**;
+two make no chemistry claim. `--list-sources` prints the whole table grouped that way, and
+`test_scan.py` fails if any rule loses its source or if the catalogue's copy of the table
+drifts from the code.
+
+Where a page backs the mechanism but not the detector, the citation says so: `HW-E22a p24`
+establishes β-sheet association and inaccessible N-termini and names **no run lengths**, so
+the rules built on it are cited as "mechanism only; detector textbook". Citing p24 for
+"hydrophobic run of 5" is the Grade-E move this skill exists to catch.
 
 **No hardcoded effect sizes.** Predictive power is a property of a dataset and its outcome
 definition, not of the chemistry. The scanner ships none, and `--label-column` derives them

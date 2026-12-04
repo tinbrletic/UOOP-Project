@@ -294,6 +294,72 @@ def impact_prior(rule):
     return IMPACT_PRIOR.get(rule)
 
 
+# ---------------------------------------------------------------------------
+# Where each rule came from
+# ---------------------------------------------------------------------------
+# Every finding carries its source so a reviewer can check the claim without
+# reading a 9800-word catalogue. Two conventions matter here, and both exist
+# because Round 4 of validation found a claim attached to a page that said
+# something narrower than the claim:
+#
+#   1. Where a page backs the MECHANISM but not the specific detector, the
+#      entry says so. HW-E22a p24 establishes beta-sheet association and
+#      inaccessible N-termini; it names no run lengths and no window sizes.
+#      Citing it for "hydrophobic run of 5" would be the Grade-E move this
+#      skill is built to catch.
+#   2. Where there is no page-level source, the entry carries the source TYPE
+#      -- `vendor`, `textbook` -- rather than a page invented to look rigorous.
+#      An admitted `vendor` is more useful to a reviewer than a false page.
+#
+# (citation, catalogue section). Section is None where the rule makes no
+# chemistry claim at all.
+RULE_SOURCE = {
+    'agg.hydrophobic_window':      ('HW-E22a p24 mechanism only; window detector textbook', '1.1'),
+    'agg.h_stretch':               ('HW-E22a p24 mechanism only; run detector textbook', '1.1'),
+    'agg.beta_branched_run':       ('HW-E22a p24 mechanism only; steric argument textbook', '1.1'),
+    'agg.homopolymer_run':         ('HW-E22a p726 - decaalanine, the founding example', '1.1'),
+    'agg.no_disruptor_window':     ('textbook - Gly and Pro as the two beta-sheet disruptors', '1.1'),
+    'agg.sheet_propensity_window': ('textbook - Chou-Fasman beta-sheet propensity', '1.1'),
+    'agg.anchor_zone':             ('HW-E22a p726 "8-10 residues out"; HW-E22b p66 "rarely after 25"', '1.1'),
+    'agg.pseudoproline_site':      ('HW-E22a p24, p31; HW-E22b p64', '1.1'),
+    'agg.length':                  ('textbook - multiplicative stepwise yield, NOT aggregation', '1.1'),
+    'side.aspartimide':            ('GPT p70 - base route piperidine, acid route HF/TFMSA', '1.2'),
+    'side.diketopiperazine':       ('HW-E22a p728-729; GPT p63 - C-terminal dipeptide', '1.3'),
+    'side.racemization':           ('GPT p57 oxazolone; HW-E22b p665, p668 measured propensity', '1.4'),
+    'side.pyroglutamate':          ('GPT p65', '1.5'),
+    'side.arg_lactam':             ('GPT p66 - substoichiometric coupling, des-Arg deletion', '1.5'),
+    'side.disulfide':              ('textbook - orthogonal protection and a defined oxidation order', '1.5'),
+    'side.oxidation':              ('vendor - Met/Trp/Cys drive scavenger choice', '1.5'),
+    'stability.deamidation':       ('vendor - Asn-Gly and Asn-Ser motif hotspots', '1.5'),
+    'stability.deamidation_cterm': ('vendor - positional; Asx within 3 of the C-terminus', '1.5'),
+    'side.cterm_cys':              ('HW-E22a p748 and p751 - elimination and racemisation', '1.5'),
+    'seq.nonstandard':             ('input validation - makes no chemistry claim', None),
+    'seq.empty':                   ('input validation - makes no chemistry claim', None),
+}
+
+CATALOGUE = 'references/factor-catalogue.md'
+
+
+def rule_source(rule):
+    """(citation, catalogue section) for a rule. Never silently empty."""
+    return RULE_SOURCE.get(rule, ('UNSOURCED - this rule has no recorded origin', None))
+
+
+def source_line(rule):
+    """One-line provenance for a finding, always naming where to look.
+
+    The catalogue's filename is printed once per report, not once per finding:
+    repeating a 38-character path on every line buries the citation it is
+    supposed to make findable.
+    """
+    cite, sect = rule_source(rule)
+    if sect:
+        # Section first. If the line wraps, the locator a reviewer navigates
+        # by must still be on the first line.
+        return 'src: catalogue %s | %s' % (sect, cite)
+    return 'src: %s' % cite
+
+
 def _spearman(xs, ys):
     """Rank correlation with mid-ranks for ties. None if undefined."""
     n = len(xs)
@@ -607,7 +673,9 @@ class Finding:
         return {'rule': self.rule, 'severity': self.severity,
                 'message': self.message, 'positions': self.positions,
                 'consequence': rule_consequence(self.rule),
-                'impact_prior': impact_prior(self.rule)}
+                'impact_prior': impact_prior(self.rule),
+                'source': rule_source(self.rule)[0],
+                'catalogue_section': rule_source(self.rule)[1]}
 
 
 # ---------------------------------------------------------------- rules
@@ -1439,16 +1507,23 @@ def report_derived_weights(meta, path):
     print('Do not carry them to another assay without re-deriving.')
 
 
-def _wrap_finding(severity, message, width=88, lead='  '):
+def _wrap_finding(severity, message, width=88, lead='  ', rule=None):
     """Render one finding as '  [HIGH    ] text', wrapped to a hanging indent.
 
     Findings carry mechanism, citation and mitigation, so some run past 400
     characters. Printed raw, each is a single unreadable line in any terminal.
+
+    With `rule`, a provenance line follows the text so a reviewer can check the
+    claim against its page without reading the whole catalogue.
     """
     head = '%s[%-8s] ' % (lead, severity)
     body = textwrap.wrap(message, max(20, width - len(head))) or ['']
     pad = ' ' * len(head)
-    return '\n'.join([head + body[0]] + [pad + line for line in body[1:]])
+    out = [head + body[0]] + [pad + line for line in body[1:]]
+    if rule is not None:
+        for line in textwrap.wrap(source_line(rule), max(20, width - len(head))):
+            out.append(pad + line)
+    return '\n'.join(out)
 
 
 def main():
@@ -1486,6 +1561,10 @@ def main():
     ap.add_argument('--weights', metavar='IN.json',
                     help='rank sequences using weights produced earlier by '
                          '--derive-weights. No weights ship with this tool.')
+    ap.add_argument('--list-sources', action='store_true',
+                    help='print every rule with the source it came from and the '
+                         'catalogue section to check it in, then exit. Use when '
+                         'auditing the rule set rather than a sequence.')
     ap.add_argument('--selftest', action='store_true',
                     help='run the rules against sequences the literature names as '
                          'known-difficult, plus benign controls. Use when no labelled '
@@ -1523,6 +1602,39 @@ def main():
                     emit('      %s' % cont)
         emit()
         out.flush()
+
+    if getattr(args, 'list_sources', False):
+        print('RULE PROVENANCE')
+        print('=' * 74)
+        print('Where every rule came from. A page-level citation can be checked')
+        print('against the page; `vendor` and `textbook` cannot, and say so')
+        print('rather than carrying a page invented to look rigorous.')
+        print()
+        groups = [('page-level citation', lambda c: 'HW-E22' in c or 'GPT p' in c),
+                  ('source type only, no page', lambda c: c.startswith(('vendor', 'textbook'))),
+                  ('makes no chemistry claim', lambda c: c.startswith('input validation'))]
+        shown = set()
+        for title, pred in groups:
+            hits = sorted(r for r in RULE_SOURCE
+                          if pred(RULE_SOURCE[r][0]) and r not in shown)
+            if not hits:
+                continue
+            shown |= set(hits)
+            print('%s  (%d)' % (title.upper(), len(hits)))
+            for r in hits:
+                cite, sect = RULE_SOURCE[r]
+                print('  %-28s %s' % (r, ('catalogue %s' % sect) if sect else '-'))
+                for line in textwrap.wrap(cite, 56):
+                    print('  %-28s   %s' % ('', line))
+            print()
+        rest = sorted(set(RULE_CATEGORY) - shown)
+        if rest:
+            print('UNCLASSIFIED  (%d) -- these have no recorded origin:' % len(rest))
+            for r in rest:
+                print('  %s' % r)
+            print()
+        print('Catalogue: %s' % CATALOGUE)
+        return 0
 
     if args.selftest:
         print('RULE SELF-TEST')
@@ -1652,6 +1764,11 @@ def main():
                         'base_rate', 'held_out_auc', 'held_out_auc_sd',
                         'held_out_auc_in_stratum',
                         'baseline_auc_severity_tier')}),
+                   'rule_sources': dict(
+                       (r, {'source': RULE_SOURCE[r][0],
+                            'catalogue_section': RULE_SOURCE[r][1],
+                            'catalogue': CATALOGUE})
+                       for r in RULE_SOURCE),
                    'impact_prior': {
                        'formula': IMPACT_PRIOR_FORMULA,
                        'scale': '1-100',
@@ -1836,7 +1953,8 @@ def main():
                      ft.get('janin_mean', 0.0)))
             for f in r['findings']:
                 if SEV_ORDER[f['severity']] >= floor or f['severity'] == 'INFO':
-                    print(_wrap_finding(f['severity'], f['message']))
+                    print(_wrap_finding(f['severity'], f['message'],
+                                        rule=f['rule']))
 
     print()
     if ACTIVE_CHEMISTRY in ('fmoc', 'any'):
@@ -1845,7 +1963,12 @@ def main():
         print('That +1 by-product is invisible to deletion/truncation checks.')
         print()
     print('Risk flags are mechanistic, not calibrated probabilities.')
-    print('Rule sources: ../references/factor-catalogue.md')
+    # The old line pointed at ../references/, which is wrong from the skill
+    # root -- the path a reader would actually type. Every finding above now
+    # names its own source and section; this says where those sections live.
+    print('Every "src:" above cites %s. A section number there' % CATALOGUE)
+    print('takes you to the entry, its mechanism and its vocabulary. Sources')
+    print('marked `vendor` or `textbook` have no page-level citation and say so.')
     return 0
 
 

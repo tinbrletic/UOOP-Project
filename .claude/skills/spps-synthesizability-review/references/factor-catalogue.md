@@ -56,6 +56,54 @@ This is a deliberate choice. Attaching a plausible-looking reference to a claim 
 has not been checked is worse than admitting the gap, because it defeats the reader's ability
 to verify. Where a citation appears below, it was located in the text and confirmed.
 
+### Provenance of every scanner rule
+
+The scanner emits this with every finding, so a reviewer can check a claim without reading
+this file end to end:
+
+```bash
+python3 scripts/scan_peptides.py <file>            # each finding carries its own src: line
+python3 scripts/scan_peptides.py --list-sources    # the whole table, grouped by strength
+```
+
+The table below is the same data, and `scripts/test_scan.py` **fails if it stops matching the
+code** — a hand-maintained provenance table that drifts from the rules is worse than none.
+
+| Rule | Source strength | Where it came from | Catalogue |
+|---|---|---|---|
+| `agg.anchor_zone` | **page** | HW-E22a p726 "8-10 residues out"; HW-E22b p66 "rarely after 25" | 1.1 |
+| `agg.beta_branched_run` | **page** | HW-E22a p24 mechanism only; steric argument textbook | 1.1 |
+| `agg.h_stretch` | **page** | HW-E22a p24 mechanism only; run detector textbook | 1.1 |
+| `agg.homopolymer_run` | **page** | HW-E22a p726 - decaalanine, the founding example | 1.1 |
+| `agg.hydrophobic_window` | **page** | HW-E22a p24 mechanism only; window detector textbook | 1.1 |
+| `agg.length` | `textbook` | textbook - multiplicative stepwise yield, NOT aggregation | 1.1 |
+| `agg.no_disruptor_window` | `textbook` | textbook - Gly and Pro as the two beta-sheet disruptors | 1.1 |
+| `agg.pseudoproline_site` | **page** | HW-E22a p24, p31; HW-E22b p64 | 1.1 |
+| `agg.sheet_propensity_window` | `textbook` | textbook - Chou-Fasman beta-sheet propensity | 1.1 |
+| `seq.empty` | — | input validation - makes no chemistry claim | — |
+| `seq.nonstandard` | — | input validation - makes no chemistry claim | — |
+| `side.arg_lactam` | **page** | GPT p66 - substoichiometric coupling, des-Arg deletion | 1.5 |
+| `side.aspartimide` | **page** | GPT p70 - base route piperidine, acid route HF/TFMSA | 1.2 |
+| `side.cterm_cys` | **page** | HW-E22a p748 and p751 - elimination and racemisation | 1.5 |
+| `side.diketopiperazine` | **page** | HW-E22a p728-729; GPT p63 - C-terminal dipeptide | 1.3 |
+| `side.disulfide` | `textbook` | textbook - orthogonal protection and a defined oxidation order | 1.5 |
+| `side.oxidation` | `vendor` | vendor - Met/Trp/Cys drive scavenger choice | 1.5 |
+| `side.pyroglutamate` | **page** | GPT p65 | 1.5 |
+| `side.racemization` | **page** | GPT p57 oxazolone; HW-E22b p665, p668 measured propensity | 1.4 |
+| `stability.deamidation` | `vendor` | vendor - Asn-Gly and Asn-Ser motif hotspots | 1.5 |
+| `stability.deamidation_cterm` | `vendor` | vendor - positional; Asx within 3 of the C-terminus | 1.5 |
+
+**Read the middle column first.** Twelve rules rest on a page that can be opened and checked.
+Seven rest on a source *type* with no page behind it, and say so rather than carrying a page
+invented to look rigorous. Two make no chemistry claim at all — they report that the input is
+malformed.
+
+**Two entries deserve their qualifier.** `HW-E22a p24` establishes the aggregation *mechanism*
+verbatim — β-sheet association, inaccessible N-termini — and names **no run lengths and no
+window sizes**. So the three rules that operationalise it are cited as "mechanism only;
+detector textbook". Citing p24 for "hydrophobic run of 5" would be precisely the Grade-E move
+this skill exists to catch, and Round 4 of validation found one such claim already in here.
+
 ---
 
 ## Which factors are Fmoc-specific?

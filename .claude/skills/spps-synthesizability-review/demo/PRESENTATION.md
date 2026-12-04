@@ -55,7 +55,7 @@ sources critically, plus an instrument for checking sequence-level claims.
 
 ## 2. What it is (60 s)
 
-Six things an agent gets:
+Seven things an agent gets:
 
 - **A domain primer.** How SPPS works, and why failures are mostly loss of solvation rather
   than unreactive bonds.
@@ -66,6 +66,10 @@ Six things an agent gets:
   citations where they could be verified.
 - **A strategy split.** Which factors are specific to Fmoc, to Boc, or neither — and
   `--chemistry` to narrow the rule set, which reports what it withheld.
+- **Provenance on every single finding.** Each one is followed by the page it came from and
+  the catalogue section to check it in. Twelve of twenty-one rules rest on a page you can
+  open; seven rest on a source *type* with no page and **say so** rather than carrying a page
+  invented to look rigorous; two make no chemistry claim. `--list-sources` prints the split.
 - **Weighting, in two parts that are never collapsed.** *Consequence* (if this fires, how bad
   is it?) is mechanistic and cited. *Weight* (how much does it move your label?) is derived
   from the user's own data; none ships.

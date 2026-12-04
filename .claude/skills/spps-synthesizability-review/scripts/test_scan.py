@@ -397,6 +397,81 @@ def main():
               rows and not wrong and not absent,
               'rows=%d wrong=%r missing=%r' % (len(rows), wrong, absent))
 
+    # ---- rule provenance ------------------------------------------------
+    # Every finding must name where it came from, or a reviewer cannot check
+    # it without reading the whole catalogue.
+    unsourced = sorted(set(_SP.RULE_CATEGORY) - set(_SP.RULE_SOURCE))
+    check('every rule has a recorded source', not unsourced,
+          'unsourced: %r' % unsourced)
+    check('no source entry is orphaned',
+          not sorted(set(_SP.RULE_SOURCE) - set(_SP.RULE_CATEGORY)),
+          'orphans: %r' % sorted(set(_SP.RULE_SOURCE) - set(_SP.RULE_CATEGORY)))
+    check('no rule falls back to the UNSOURCED default',
+          not [r for r in _SP.RULE_CATEGORY
+               if _SP.rule_source(r)[0].startswith('UNSOURCED')])
+    check('every chemistry rule names a catalogue section',
+          not [r for r in _SP.RULE_SOURCE
+               if _SP.RULE_SOURCE[r][1] is None
+               and not r.startswith('seq.')],
+          'no section: %r' % [r for r in _SP.RULE_SOURCE
+                              if _SP.RULE_SOURCE[r][1] is None
+                              and not r.startswith('seq.')])
+
+    # a source line must put the locator first, so wrapping cannot orphan it
+    check('the source line leads with the catalogue section',
+          all(_SP.source_line(r).startswith('src: catalogue ')
+              for r in _SP.RULE_SOURCE if _SP.RULE_SOURCE[r][1]))
+
+    rc, out, err = run([FASTA, '--min-severity', 'LOW', '--top', '20'])
+    check('every printed finding is followed by its source',
+          out.count('src: ') >= out.count('[CRITICAL]') + out.count('[HIGH    ]'),
+          'src lines %d vs findings %d'
+          % (out.count('src: '),
+             out.count('[CRITICAL]') + out.count('[HIGH    ]')))
+    check('the report says what vendor and textbook sources mean',
+          'have no page-level citation' in out)
+
+    rc, out, err = run(['--list-sources'])
+    check('--list-sources exits 0', rc == 0, err[:200])
+    check('--list-sources lists every rule',
+          all(r in out for r in _SP.RULE_SOURCE),
+          'missing: %r' % [r for r in _SP.RULE_SOURCE if r not in out])
+    check('--list-sources leaves nothing unclassified',
+          'UNCLASSIFIED' not in out)
+
+    rc, out, err = run([FASTA, '--format', 'json'])
+    try:
+        doc4 = _json.loads(out)
+        check('json carries a source on every finding',
+              all(f.get('source') for r in doc4['results'] for f in r['findings']))
+        check('json publishes the whole provenance table',
+              set(doc4['rule_sources']) == set(_SP.RULE_SOURCE))
+    except ValueError as exc:
+        check('json parses for the provenance check', False, str(exc))
+
+    # The catalogue republishes the provenance table by hand. A table that
+    # drifts from the rules is worse than no table, so drift is a failure.
+    if os.path.exists(cat):
+        txt = io.open(cat, encoding='utf-8').read()
+        # Slice to the provenance table's own rows first. The impact-prior
+        # table has the same four-column shape, so a document-wide regex
+        # silently reads the wrong table -- which is how this check came to
+        # report 19 mismatches against an unmodified file.
+        head = '| Rule | Source strength | Where it came from | Catalogue |'
+        region = ''
+        if head in txt:
+            region = txt.split(head, 1)[1].split('\n\n', 1)[0]
+        prov = dict((m[0], m[1].strip()) for m in _re.findall(
+            r'^\| `([a-z]+\.[a-z_]+)` \| [^|]+ \| ([^|]+) \| [^|]+ \|$',
+            region, _re.M))
+        mismatch = sorted(r for r in prov
+                          if prov[r] != _SP.RULE_SOURCE.get(r, ('', ''))[0])
+        lacking = sorted(set(_SP.RULE_SOURCE) - set(prov))
+        check('the catalogue provenance table matches the code',
+              prov and not mismatch and not lacking,
+              'rows=%d mismatched=%r missing=%r'
+              % (len(prov), mismatch, lacking))
+
     print()
     if _fails:
         print('FAILED %d of the checks above: %s' % (len(_fails), ', '.join(_fails)))

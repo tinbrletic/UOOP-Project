@@ -147,6 +147,22 @@ Thr drive aggregation and are the only positions where a pseudoproline can be in
 residue was lost in a failed run — cannot score a peptide that has not been made yet. Sources
 mix these in with predictive features freely.
 
+## Cite every finding, and say how strong the citation is
+
+A finding a reviewer cannot check is an assertion. Every finding this skill produces names its
+own source and the catalogue section to verify it in, and the **strength** of that source is
+part of the output, not a footnote:
+
+- a **page-level** citation can be opened and checked — give it;
+- where there is no page, name the source **type** (`vendor`, `textbook`) rather than a page
+  invented to look rigorous. An admitted `vendor` is more useful than a false page;
+- where a page backs the **mechanism** but not the specific detector, say which. `HW-E22a p24`
+  establishes β-sheet association and inaccessible N-termini; it names no run lengths and no
+  window sizes, so a rule firing on "run of 5" cites it as *mechanism only*.
+
+Attaching a plausible reference to an unverified claim is worse than admitting the gap,
+because it destroys the reader's ability to check. `--list-sources` prints the whole table.
+
 ## Evidence ladder
 
 | Grade | What it takes |

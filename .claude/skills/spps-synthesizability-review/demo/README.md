@@ -97,22 +97,34 @@ PROCESS LIABILITIES  (discrete, each with a mitigation)
   from a labelled set. Use --derive-weights to measure yours.
 ```
 
-Per-sequence output names positions and mechanisms, worst first:
+Per-sequence output names positions and mechanisms, worst first — and **every finding carries
+the source it came from**, so a reviewer can check the claim without opening the catalogue:
 
 ```
 QLLLLVDGKP   (len 10, h_stretch 5, Janin -0.050)
   [CRITICAL] Aliphatic-hydrophobic run of 5 (I/L/M/V) at position 2. Strong on-resin
              aggregation risk; expect incomplete couplings through this region.
+             src: catalogue 1.1 | HW-E22a p24 mechanism only; run detector textbook
   [CRITICAL] Asp-G at position 7 (sensitivity +++++). Cumulative piperidine exposure
              moderate: this Asp sits through ~3 further Fmoc-removal cycles out of 9.
+             src: catalogue 1.2 | GPT p70 - base route piperidine, acid route HF/TFMSA
   [HIGH    ] Hydrophobic 5-residue window (mean Kyte-Doolittle 3.88) at position 2:
              LLLLV
+             src: catalogue 1.1 | HW-E22a p24 mechanism only; window detector textbook
+  [HIGH    ] Collapse zone (residues 8-10 from the C-terminal anchor, "QL") is 50%
+             hydrophobic/beta-branched with no Gly or Pro. This is the window the
+             literature reports aggregation onset in; position is measured from the
+             resin, not globally.
+             src: catalogue 1.1 | HW-E22a p726 "8-10 residues out"; HW-E22b p66 "rarely
+             after 25"
   [HIGH    ] N-terminal Gln. Cyclises to pyroglutamate, capping the chain.
+             src: catalogue 1.5 | GPT p65
   [HIGH    ] Pro at C-terminal position 10. DKP cyclisation cleaves the chain off the
              resin - a loss, not an impurity. Occurs in both strategies but "much more
              severe in Fmoc chemistry" (HW-E22a p728-729), where it runs inside the
              deprotection step itself. Use 2-chlorotrityl resin; see catalogue 1.3 for
              alternatives.
+             src: catalogue 1.3 | HW-E22a p728-729; GPT p63 - C-terminal dipeptide
 ```
 
 Two details in that one finding are worth pointing at. The **aspartimide** line counts the
@@ -135,6 +147,54 @@ one.
 Other formats: `--format json` for machine consumption, `--format csv` for a per-sequence
 feature table. Input can be CSV, TSV, XLSX, FASTA or plain text; the sequence column is
 auto-detected, or name it with `--column`.
+
+### Where every rule came from, and how strong that is
+
+A finding a reviewer cannot check is an assertion, so the whole provenance table is one
+command:
+
+```bash
+python3 scripts/scan_peptides.py --list-sources
+```
+
+```
+PAGE-LEVEL CITATION  (12)
+  agg.anchor_zone              catalogue 1.1
+                                 HW-E22a p726 "8-10 residues out"; HW-E22b p66 "rarely
+                                 after 25"
+  agg.beta_branched_run        catalogue 1.1
+...
+SOURCE TYPE ONLY, NO PAGE  (7)
+  agg.length                   catalogue 1.1
+                                 textbook - multiplicative stepwise yield, NOT
+...
+MAKES NO CHEMISTRY CLAIM  (2)
+  seq.empty                    -
+                                 input validation - makes no chemistry claim
+```
+
+The grouping is the useful part, and it is deliberately unflattering:
+
+| Group | Rules | What a reviewer can do |
+|---|---|---|
+| Page-level citation | **12** | Open the page and check the claim |
+| Source *type* only, no page | **7** | Nothing — and the tool says so rather than inventing a page |
+| Makes no chemistry claim | **2** | Input validation; nothing to check |
+
+Two conventions make this honest rather than decorative:
+
+- **`vendor` and `textbook` are admissions, not citations.** Seven rules have no page behind
+  them. An admitted `vendor` is more useful to a reviewer than a page invented to look
+  rigorous, which is unfalsifiable *and* wrong.
+- **"mechanism only" marks the gap between a mechanism and its detector.** `HW-E22a p24`
+  establishes β-sheet association and inaccessible N-termini verbatim. It names **no run
+  lengths and no window sizes.** So the three rules that operationalise it are cited as
+  "mechanism only; detector textbook". Citing p24 for "hydrophobic run of 5" would be the
+  Grade-E move this skill exists to catch — and Round 4 of validation found exactly one such
+  claim already in the catalogue, which is now marked `[uncited]`.
+
+`scripts/test_scan.py` fails if any rule loses its source, if a rule falls back to the
+`UNSOURCED` default, or if the catalogue's copy of this table stops matching the code.
 
 ---
 

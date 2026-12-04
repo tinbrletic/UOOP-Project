@@ -87,6 +87,21 @@ wait_
 cmd "python3 $SCAN demo/example.fasta --top 2"
 "$PY" "$SCAN" demo/example.fasta --top 2 2>&1 | sed -n '/WORST 2 SEQUENCES/,$p' | head -24
 say "Positions and mechanisms, worst first — not a score."
+say "And every finding is followed by its OWN source: the page, and the"
+say "catalogue section to check it in. A finding a reviewer cannot check"
+say "is an assertion."
+wait_
+
+cmd "python3 $SCAN --list-sources"
+"$PY" "$SCAN" --list-sources 2>&1 | sed -n '1,12p'
+"$PY" "$SCAN" --list-sources 2>&1 | sed -n '/SOURCE TYPE ONLY/,+3p'
+say "Grouped by how strong the source is, because that is the useful split:"
+say "12 of 21 rules rest on a page you can open. 7 rest on a source TYPE"
+say "with no page behind it — and SAY so, instead of carrying a page"
+say "invented to look rigorous. 2 make no chemistry claim at all."
+say "Note 'mechanism only' on the aggregation rules: HW-E22a p24 proves"
+say "beta-sheet association and names NO run lengths. Citing it for"
+say "'hydrophobic run of 5' is the exact move this skill exists to catch."
 wait_
 
 # ─────────────────────────────── 2b

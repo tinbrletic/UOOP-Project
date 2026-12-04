@@ -11,6 +11,14 @@ The documented commands use placeholder paths so the docs stay readable for
 someone with their own data. The substitutions below map them onto this
 repository's dataset, which is what the blocks were generated from.
 
+What it catches: a documented line that changed, or that the tool no longer
+prints. What it does NOT catch: a line the tool has STARTED printing and the
+docs omit. A documented block is deliberately a trimmed excerpt, so there is
+no general way to tell a legitimate trim from a stale omission -- adding
+`src:` lines to every finding passed this check cleanly while leaving the
+walkthrough showing output nobody would get. When you add output, update the
+affected blocks by hand.
+
 Exits 0 if nothing has drifted, 1 otherwise.
 """
 
