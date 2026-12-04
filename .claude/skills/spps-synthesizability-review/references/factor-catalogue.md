@@ -174,6 +174,11 @@ evidence, and different failure modes:
 
 Collapsing them loses information in both directions, and the catalogue keeps them apart.
 
+Between them sits a third quantity, the **impact prior**, which exists because the first two
+do not cover the common case: you want a single number to sort by, and you have no labelled
+data. It is **computed from the consequence class**, not invented, and it is never an effect
+size. It is described in its own section below.
+
 ### Consequence classes — ordinal, mechanistic, no data needed
 
 | Class | Meaning | Rules | Source |
@@ -188,6 +193,100 @@ Collapsing them loses information in both directions, and the catalogue keeps th
 This is the ordering §1.7 already implies: *"DKP cleaves the peptide from the resin, and
 pyroglutamate and trifluoroacetylation cap it permanently — those are chain-destroying, not
 purity-reducing."* The classes make that machine-readable.
+
+### The impact prior — 1 to 100, computed, and not an effect size
+
+A six-level ordinal class is correct but hard to sort by, and most people meet this catalogue
+with **no labelled data at all**. The impact prior is a 1–100 number for that case. Two things
+about it matter more than its value:
+
+> **It is computed, not chosen.** Every number in the table below comes out of one published
+> formula applied to two inputs that are already in this catalogue and already cited:
+>
+> ```
+> impact prior  =  consequence rank  ×  severity ceiling,  rescaled to 1–100
+> ```
+>
+> where **consequence rank** is the class above (LOSS 5 … STABILITY 1, ARTIFACT 0) and
+> **severity ceiling** is the worst severity that rule is capable of emitting. Nothing is
+> fitted to an outcome. No per-factor constant was picked by hand. Change a consequence class
+> or a rule's severity and the prior moves with it — and `scripts/test_scan.py` fails if the
+> declared ceiling and the rule's actual behaviour ever drift apart.
+
+> **It is a prior, so it is the thing that is wrong.** It is not a probability, not a
+> calibrated effect size, and not a substitute for measuring. Where a derived weight exists,
+> the scan prints both, and where they disagree the prior is the side to doubt first.
+
+| Rule | Prior | Consequence | Severity ceiling |
+|---|---|---|---|
+| `side.diketopiperazine` | **100** | LOSS | HIGH |
+| `agg.h_stretch` | 80 | ASSEMBLY | CRITICAL |
+| `agg.homopolymer_run` | 80 | ASSEMBLY | CRITICAL |
+| `side.cterm_cys` | 80 | CAP | HIGH |
+| `side.pyroglutamate` | 80 | CAP | HIGH |
+| `agg.anchor_zone` | 60 | ASSEMBLY | HIGH |
+| `agg.beta_branched_run` | 60 | ASSEMBLY | HIGH |
+| `agg.hydrophobic_window` | 60 | ASSEMBLY | HIGH |
+| `agg.length` | 60 | ASSEMBLY | HIGH |
+| `agg.no_disruptor_window` | 60 | ASSEMBLY | HIGH |
+| `side.aspartimide` | 54 | PURITY | CRITICAL |
+| `agg.pseudoproline_site` | 41 | ASSEMBLY | MEDIUM |
+| `agg.sheet_propensity_window` | 41 | ASSEMBLY | MEDIUM |
+| `side.disulfide` | 27 | PURITY | MEDIUM |
+| `side.racemization` | 27 | PURITY | MEDIUM |
+| `stability.deamidation_cterm` | 14 | STABILITY | MEDIUM |
+| `stability.deamidation` | 8 | STABILITY | LOW |
+| `side.arg_lactam` | 1 | ASSEMBLY | INFO |
+| `side.oxidation` | 1 | STABILITY | INFO |
+
+`seq.nonstandard` and `seq.empty` carry **no prior**: they report that the *input* is suspect,
+which is not a point on the damage scale.
+
+**Does it work?** It was tested the same way everything else here was — on the 1771-peptide
+set, against the thing it replaces and against controls designed to make it look good by
+accident.
+
+| Ranker | AUC, all rows | AUC inside length == 15 |
+|---|---|---|
+| Worst severity tier — what the prior replaces | 0.5975 | — |
+| **Impact prior** | **0.6896** | **0.6526** |
+| Count control: every weight set to 1 | 0.6516 | 0.6045 |
+| Weights derived from the labels | 0.7057 | 0.6785 |
+
+Four things that had to hold, and did:
+
+1. **It beats what it replaces** by +0.092 AUC, using nothing but citable mechanism.
+2. **It beats the count control** by +0.038. Scores that sum over fired rules can succeed just
+   by counting how many fired; this does better than counting, so the values carry information.
+3. **The ordering is what works, not the range.** Reshuffling the same nineteen 1–100 values
+   across the rules 2000 times, only **29 shuffles matched or beat the real assignment
+   (p = 0.0145)**. Adjusted for the three formulas tried, p ≈ 0.044.
+4. **It survives the cohort check that destroyed chain length.** Length scores 0.639 overall
+   and **0.500** inside the single length that holds 87% of the failures. The prior holds at
+   0.6526 there, against the count control's 0.6045 in the same stratum — so it is ranking
+   chemistry, not the sub-library.
+
+And it stays **below** the derived weights (0.7057), which is the result that keeps the three
+quantities honest: a mechanistic prior is worth a lot more than mechanism-assigned severity
+tiers, and still less than measuring on your own data.
+
+**One candidate was dropped.** Multiplying by "does the catalogue document a mitigation?"
+scored *worse* (0.6849). It was also the only input that was my judgement rather than
+something a source states, so it fails on both counts and is not in the formula.
+
+**Where the prior is wrong on this dataset**, as the scan itself reports — Spearman ρ = **+0.42**
+between prior and derived weight over the 13 weighted rules:
+
+| Rule | Prior | Derived weight | Verdict |
+|---|---|---|---|
+| `side.pyroglutamate` | 80 | 0.16 | prior too HIGH |
+| `agg.sheet_propensity_window` | 41 | 1.33 | prior too LOW |
+| `agg.hydrophobic_window` | 60 | 2.19 | prior too LOW |
+| `side.diketopiperazine` | 100 | 0.46 | prior too HIGH |
+
+Both "too HIGH" rows are `LOSS`/`CAP` class — the survivorship effect in the next section,
+visible as a number. That is the prior working as intended: it disagrees with the data in the
+direction the mechanism predicts it must.
 
 ### Why a measured weight cannot replace this: survivorship
 

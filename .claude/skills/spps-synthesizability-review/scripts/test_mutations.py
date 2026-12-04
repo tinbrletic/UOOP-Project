@@ -88,6 +88,24 @@ MUTATIONS = [
         'a sequence firing only below HIGH claims no consequence',
     ),
     (
+        'declared severity ceiling drifts from what the rule emits',
+        """    'side.diketopiperazine':       'HIGH',""",
+        """    'side.diketopiperazine':       'CRITICAL',""",
+        'declared severity ceiling matches what each rule emits',
+    ),
+    (
+        'impact prior collapses to the consequence class alone',
+        """        raw[rule] = cons * SEV_ORDER[ceiling]""",
+        """        raw[rule] = cons""",
+        'the prior does not collapse to the consequence class alone',
+    ),
+    (
+        'impact prior skips the rules it should score',
+        """        if cons == 0:""",
+        """        if cons != 0:""",
+        'every non-artifact rule has an impact prior',
+    ),
+    (
         'chemistry filter not applied to findings',
         """    if ACTIVE_CHEMISTRY != 'any':
         findings = [f for f in findings

@@ -121,7 +121,17 @@ These are the choices that shaped it, and the ones worth arguing with:
 definition, not of the chemistry. The scanner ships none, and `--label-column` derives them
 for the data in front of you.
 
-**Factors are weighted, but weight is two questions.** Treating every finding as equally
+*This is the commitment most likely to be challenged*, because the scanner does print a 1–100
+**impact prior** per rule. The distinction is load-bearing, so state it precisely: the prior is
+`consequence rank × severity ceiling`, rescaled. Both inputs are classifications already in the
+catalogue with pages behind them, the formula is published, and **no per-factor constant was
+chosen by hand or fitted to any outcome** — change a consequence class and the prior moves with
+it. It is not calibrated, not a probability, and the scan says so in the output. The test for
+whether this is a dodge is simple: the prior scores AUC 0.690 and the derived weights score
+0.706, and the tool reports both numbers and the gap rather than letting the shipped one stand
+in for the measured one.
+
+**Factors are weighted, but weight is two questions — plus a prior for when you have no data.** Treating every finding as equally
 important is wrong; answering it with one number is also wrong. *Consequence* (if this fires,
 how bad is it?) is mechanistic and cited — `LOSS` of the chain off the resin ranks above a
 `PURITY` by-product. *Weight* (how much does it move your label?) is derived from your data by
@@ -149,7 +159,7 @@ none and says so. A plausible-looking reference to an unchecked claim is worse t
 admitted gap — one claim in this catalogue was demoted to `[uncited]` precisely because the
 page it was attributed to turned out to say something narrower.
 
-**The tests are themselves tested.** `test_mutations.py` disables each of nine guards in a
+**The tests are themselves tested.** `test_mutations.py` disables each of twelve guards in a
 copy of the scanner and requires the named check to fail. A suite that has never failed has
 not been tested — and this caught a real near-miss, where a mutation silently failed to apply
 and so looked exactly like a test that caught nothing. The same reasoning applies to the

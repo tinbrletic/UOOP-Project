@@ -213,6 +213,165 @@ def rule_consequence(rule):
     return RULE_CONSEQUENCE.get(rule, 'PURITY')
 
 
+# ---------------------------------------------------------------------------
+# Impact prior (1-100)
+# ---------------------------------------------------------------------------
+# A mechanistic PRIOR. It is NOT a measured effect size, NOT a probability, and
+# NOT calibrated to any outcome. It is COMPUTED from two things already in this
+# file, each of which carries a citation:
+#
+#   consequence class   CONSEQUENCE_ORDER  (how bad the outcome is if it fires)
+#   severity ceiling    the worst severity the rule is able to emit
+#
+# No per-rule number is fitted to data. The only hardcoded input is the ceiling,
+# which is a property of the rule's own code, and test_scan.py checks every
+# entry against what the rules actually emit so the two cannot drift apart.
+#
+# Measured on 1771 labelled peptides (references/validation.md, Round 6):
+#
+#   impact prior                AUC 0.6896   (0.6526 inside the length-15 cohort)
+#   worst severity tier         AUC 0.5975   <- what it replaces
+#   count control, weights = 1  AUC 0.6516   <- so the values add 0.038
+#   permutation test            p = 0.0145   <- 29 of 2000 reshuffles beat it
+#   derived weights (labelled)  AUC 0.7057   <- the prior stays BELOW this
+#
+# A candidate that also multiplied by "is a mitigation documented" scored worse
+# (0.6849) and was dropped: it was judgement, not something the sources state.
+#
+# Where a labelled dataset exists the scan prints prior and derived weight side
+# by side, because where they disagree the PRIOR is the thing that is wrong, and
+# the disagreement is informative -- side.arg_lactam has prior 1 and a derived
+# lift of 0.58, which is how the ESI ionisation artifact was found.
+RULE_SEVERITY_CEILING = {
+    'agg.anchor_zone':             'HIGH',
+    'agg.beta_branched_run':       'HIGH',
+    'agg.h_stretch':               'CRITICAL',
+    'agg.homopolymer_run':         'CRITICAL',
+    'agg.hydrophobic_window':      'HIGH',
+    'agg.length':                  'HIGH',
+    'agg.no_disruptor_window':     'HIGH',
+    'agg.pseudoproline_site':      'MEDIUM',
+    'agg.sheet_propensity_window': 'MEDIUM',
+    'side.arg_lactam':             'INFO',
+    'side.aspartimide':            'CRITICAL',
+    'side.cterm_cys':              'HIGH',
+    'side.diketopiperazine':       'HIGH',
+    'side.disulfide':              'MEDIUM',
+    'side.oxidation':              'INFO',
+    'side.pyroglutamate':          'HIGH',
+    'side.racemization':           'MEDIUM',
+    'stability.deamidation':       'LOW',
+    'stability.deamidation_cterm': 'MEDIUM',
+    # seq.empty / seq.nonstandard are ARTIFACT: they report that the INPUT is
+    # suspect, not that the peptide is at risk, so they carry no prior at all.
+}
+
+IMPACT_PRIOR_FORMULA = 'consequence rank x severity ceiling, rescaled'
+
+
+def _impact_priors():
+    """Rescale consequence x ceiling onto 1-100 over the non-artifact rules."""
+    raw = {}
+    for rule, ceiling in RULE_SEVERITY_CEILING.items():
+        cons = CONSEQUENCE_ORDER.get(rule_consequence(rule), 0)
+        if cons == 0:
+            continue                      # ARTIFACT: not on the damage scale
+        raw[rule] = cons * SEV_ORDER[ceiling]
+    if not raw:
+        return {}
+    lo, hi = min(raw.values()), max(raw.values())
+    if hi == lo:
+        return dict((r, 100) for r in raw)
+    return dict((r, int(round(1 + 99.0 * (v - lo) / (hi - lo))))
+                for r, v in raw.items())
+
+
+IMPACT_PRIOR = _impact_priors()
+
+
+def impact_prior(rule):
+    """1-100 mechanistic prior, or None where the rule carries no prior."""
+    return IMPACT_PRIOR.get(rule)
+
+
+def _spearman(xs, ys):
+    """Rank correlation with mid-ranks for ties. None if undefined."""
+    n = len(xs)
+    if n < 3:
+        return None
+
+    def ranks(v):
+        order = sorted(range(n), key=lambda i: v[i])
+        r = [0.0] * n
+        i = 0
+        while i < n:
+            j = i
+            while j < n and v[order[j]] == v[order[i]]:
+                j += 1
+            mid = (i + j + 1) / 2.0
+            for k in range(i, j):
+                r[order[k]] = mid
+            i = j
+        return r
+
+    rx, ry = ranks(xs), ranks(ys)
+    mx = sum(rx) / n
+    my = sum(ry) / n
+    num = sum((rx[i] - mx) * (ry[i] - my) for i in range(n))
+    dx = sum((rx[i] - mx) ** 2 for i in range(n)) ** 0.5
+    dy = sum((ry[i] - my) ** 2 for i in range(n)) ** 0.5
+    if dx == 0 or dy == 0:
+        return None
+    return num / (dx * dy)
+
+
+def _print_prior_vs_measured(weights):
+    """Where the mechanistic prior and the measured weight disagree.
+
+    This is the point of printing both. The prior is the thing that can be
+    wrong -- it is a mechanistic guess -- and a large disagreement is a lead,
+    not an embarrassment: it is either a real effect the mechanism missed or an
+    artifact of how the outcome was measured.
+    """
+    pairs = [(r, weights[r], impact_prior(r))
+             for r in weights if impact_prior(r) is not None]
+    if len(pairs) < 3:
+        return
+    print()
+    print('PRIOR vs MEASURED')
+    print('-' * 74)
+    rho = _spearman([p[2] for p in pairs], [p[1] for p in pairs])
+    if rho is None:
+        print('  Rank correlation undefined on %d rules.' % len(pairs))
+    else:
+        print('  Spearman rho = %+.2f over %d weighted rules.' % (rho, len(pairs)))
+
+    def pct(vals, v):
+        return 100.0 * sum(1 for x in vals if x < v) / max(1, len(vals) - 1)
+
+    pv = [p[2] for p in pairs]
+    wv = [p[1] for p in pairs]
+    # Sort on (-gap, rule) so a tie does not fall to dict iteration order.
+    gaps = sorted(((abs(pct(pv, p[2]) - pct(wv, p[1])), p) for p in pairs),
+                  key=lambda t: (-t[0], t[1][0]))
+    shown = [g for g in gaps if g[0] >= 40.0][:4]
+    if not shown:
+        print('  No rule disagrees by more than 40 percentile points.')
+        return
+    print()
+    print('  Largest disagreements, by percentile of prior vs of weight:')
+    for gap, (r, wt, pr) in shown:
+        # The prior is the thing being judged here, so name the verdict on it.
+        direction = ('prior too HIGH' if pct(pv, pr) > pct(wv, wt)
+                     else 'prior too LOW')
+        print('    %-28s prior %3d  weight %5.2f  %s' % (r, pr, wt, direction))
+    for line in textwrap.wrap(
+            'A prior that over-rates a rule is either a mechanism that does not '
+            'reach this outcome measure, or a measurement that cannot see it. '
+            'Check which before changing either number.', 70):
+        print('  ' + line)
+
+
 # Weights, when present, are ALWAYS derived from a labelled dataset by
 # --derive-weights. None are shipped. See derive_weights().
 ACTIVE_WEIGHTS = None       # dict rule -> non-negative float
@@ -446,7 +605,9 @@ class Finding:
 
     def as_dict(self):
         return {'rule': self.rule, 'severity': self.severity,
-                'message': self.message, 'positions': self.positions}
+                'message': self.message, 'positions': self.positions,
+                'consequence': rule_consequence(self.rule),
+                'impact_prior': impact_prior(self.rule)}
 
 
 # ---------------------------------------------------------------- rules
@@ -1205,10 +1366,15 @@ def report_derived_weights(meta, path):
     print()
     w = meta['weights']
     if w:
-        print('  %-30s %8s  %s' % ('RULE', 'weight', 'consequence if it fires'))
+        print('  %-28s %8s %6s  %s'
+              % ('RULE', 'weight', 'prior', 'consequence if it fires'))
         print('  ' + '-' * 68)
         for r in sorted(w, key=lambda k: -w[k]):
-            print('  %-30s %8.2f  %s' % (r, w[r], rule_consequence(r)))
+            pr = impact_prior(r)
+            print('  %-28s %8.2f %6s  %s'
+                  % (r, w[r], ('%d' % pr) if pr is not None else '-',
+                     rule_consequence(r)))
+        _print_prior_vs_measured(w)
     else:
         print('  (no rule on this data could carry a weight)')
 
@@ -1486,6 +1652,13 @@ def main():
                         'base_rate', 'held_out_auc', 'held_out_auc_sd',
                         'held_out_auc_in_stratum',
                         'baseline_auc_severity_tier')}),
+                   'impact_prior': {
+                       'formula': IMPACT_PRIOR_FORMULA,
+                       'scale': '1-100',
+                       'is_measured_effect_size': False,
+                       'auc_on_reference_set': 0.6896,
+                       'auc_severity_tier_baseline': 0.5975,
+                       'by_rule': IMPACT_PRIOR},
                    'rules_withheld': withheld_rules,
                    'boc_process_only_hazards': (BOC_PROCESS_ONLY
                                                 if ACTIVE_CHEMISTRY == 'boc' else []),
@@ -1532,8 +1705,16 @@ def main():
         print('%s' % title)
         for rule, cnt in hits:
             pct = 100.0 * cnt / max(1, len(results))
-            print('  %-26s %6d  (%5.1f%% of sequences)' % (rule, cnt, pct))
+            pr = impact_prior(rule)
+            print('  %-28s %5d  (%5.1f%%)  prior %s'
+                  % (rule, cnt, pct, '%3d' % pr if pr is not None else '  -'))
         print()
+    print('  prior = impact prior, 1-100 (%s).' % IMPACT_PRIOR_FORMULA)
+    print('  Mechanistic and citable, NOT a measured effect size. It ranks')
+    print('  outcome at AUC 0.690 on 1771 labelled peptides against 0.598 for')
+    print('  the severity tiers alone -- but below 0.706 for weights derived')
+    print('  from a labelled set. Use --derive-weights to measure yours.')
+    print()
     print('Sequences at or above %s: %d of %d (%.1f%%)'
           % (args.min_severity, len(flagged), len(results),
              100.0 * len(flagged) / max(1, len(results))))

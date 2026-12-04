@@ -68,21 +68,33 @@ the point, not decoration:
 
 ```
 CHAIN-ASSEMBLY DIFFICULTY  (solvation / steric access)
-  agg.hydrophobic_window          7  ( 63.6% of sequences)
-  agg.anchor_zone                 5  ( 45.5% of sequences)
-  agg.h_stretch                   4  ( 36.4% of sequences)
-  agg.pseudoproline_site          2  ( 18.2% of sequences)
-  agg.homopolymer_run             1  (  9.1% of sequences)
+  agg.hydrophobic_window           7  ( 63.6%)  prior  60
+  agg.anchor_zone                  5  ( 45.5%)  prior  60
+  agg.no_disruptor_window          4  ( 36.4%)  prior  60
+  agg.sheet_propensity_window      4  ( 36.4%)  prior  41
+  agg.h_stretch                    4  ( 36.4%)  prior  80
+  agg.pseudoproline_site           2  ( 18.2%)  prior  41
+  agg.homopolymer_run              1  (  9.1%)  prior  80
 
 CUMULATIVE YIELD  (length; distinct from aggregation)
-  agg.length                      1  (  9.1% of sequences)
+  agg.length                       1  (  9.1%)  prior  60
 
 PROCESS LIABILITIES  (discrete, each with a mitigation)
-  side.diketopiperazine           7  ( 63.6% of sequences)
-  side.racemization               4  ( 36.4% of sequences)
-  side.aspartimide                3  ( 27.3% of sequences)
-  side.pyroglutamate              3  ( 27.3% of sequences)
-  side.cterm_cys                  1  (  9.1% of sequences)
+  side.diketopiperazine            7  ( 63.6%)  prior 100
+  side.racemization                4  ( 36.4%)  prior  27
+  stability.deamidation_cterm      3  ( 27.3%)  prior  14
+  stability.deamidation            3  ( 27.3%)  prior   8
+  side.arg_lactam                  3  ( 27.3%)  prior   1
+  side.oxidation                   3  ( 27.3%)  prior   1
+  side.aspartimide                 3  ( 27.3%)  prior  54
+  side.pyroglutamate               3  ( 27.3%)  prior  80
+  side.cterm_cys                   1  (  9.1%)  prior  80
+
+  prior = impact prior, 1-100 (consequence rank x severity ceiling, rescaled).
+  Mechanistic and citable, NOT a measured effect size. It ranks
+  outcome at AUC 0.690 on 1771 labelled peptides against 0.598 for
+  the severity tiers alone -- but below 0.706 for weights derived
+  from a labelled set. Use --derive-weights to measure yours.
 ```
 
 Per-sequence output names positions and mechanisms, worst first:
@@ -330,6 +342,54 @@ In JSON, `worst_consequence` respects the floor, `worst_consequence_any_severity
 ungated value for a consumer that wants it, and `consequence_severity_floor` records which
 floor was applied.
 
+### Impact prior — one number, 1 to 100, computed rather than chosen
+
+A six-level class is correct but awkward to sort by, and most people arrive with **no labelled
+data**. Every scan therefore prints a 1–100 `prior` next to each rule:
+
+```bash
+python3 scripts/scan_peptides.py demo/example.fasta
+```
+
+```
+PROCESS LIABILITIES  (discrete, each with a mitigation)
+  side.diketopiperazine            7  ( 63.6%)  prior 100
+  side.racemization                4  ( 36.4%)  prior  27
+  stability.deamidation_cterm      3  ( 27.3%)  prior  14
+  stability.deamidation            3  ( 27.3%)  prior   8
+  side.arg_lactam                  3  ( 27.3%)  prior   1
+  side.oxidation                   3  ( 27.3%)  prior   1
+  side.aspartimide                 3  ( 27.3%)  prior  54
+  side.pyroglutamate               3  ( 27.3%)  prior  80
+  side.cterm_cys                   1  (  9.1%)  prior  80
+```
+
+The number is `consequence rank × severity ceiling`, rescaled. **No per-factor constant was
+chosen by hand or fitted to an outcome** — both inputs are classifications that already carry
+page citations, and `scripts/test_scan.py` fails if the declared severity ceiling ever drifts
+from what the rules actually emit, or if the catalogue's published table stops matching the
+code.
+
+It was tested against three controls built to beat it by accident:
+
+| Ranker | AUC, all rows | AUC inside length == 15 |
+|---|---|---|
+| Worst severity tier — what it replaces | 0.5975 | — |
+| **Impact prior** | **0.6896** | **0.6526** |
+| Count control: every weight = 1 | 0.6516 | 0.6045 |
+| Derived weights (use the labels) | 0.7057 | 0.6785 |
+
+The count control is the one worth understanding. Any score that sums over fired rules can
+succeed simply by counting how many fired — that alone reaches 0.6516. The prior beats
+counting by **+0.038**, so the values carry information beyond sequence complexity. Reshuffling
+the same nineteen values across the rules 2000 times, only **29 beat the real assignment
+(p = 0.0145)**, so it is the ordering doing the work. And it holds inside the single-length
+cohort that dropped chain length from 0.639 to 0.500, which is how you know it is not ranking
+the sub-library.
+
+It stays **below** the derived weights, and that is the point: a mechanistic prior beats
+mechanism-assigned severity tiers by a lot, and still loses to measuring on your own data.
+
 ### Weight — derived from your labelled data, never shipped
 
 ```bash
@@ -337,18 +397,34 @@ python3 scripts/scan_peptides.py mydata.csv --label-column outcome --derive-weig
 ```
 
 ```
-  RULE                             weight  consequence if it fires
+  RULE                           weight  prior  consequence if it fires
   --------------------------------------------------------------------
-  agg.hydrophobic_window             2.19  ASSEMBLY
-  agg.no_disruptor_window            1.38  ASSEMBLY
-  agg.sheet_propensity_window        1.33  ASSEMBLY
-  agg.h_stretch                      1.16  ASSEMBLY
-  agg.beta_branched_run              0.93  ASSEMBLY
-  agg.pseudoproline_site             0.58  ASSEMBLY
-  side.diketopiperazine              0.46  LOSS
-  agg.anchor_zone                    0.39  ASSEMBLY
-  side.aspartimide                   0.37  PURITY
-  side.disulfide                     0.34  PURITY
+  agg.hydrophobic_window           2.19     60  ASSEMBLY
+  agg.no_disruptor_window          1.38     60  ASSEMBLY
+  agg.sheet_propensity_window      1.33     41  ASSEMBLY
+  agg.h_stretch                    1.16     80  ASSEMBLY
+  agg.beta_branched_run            0.93     60  ASSEMBLY
+  agg.pseudoproline_site           0.58     41  ASSEMBLY
+  side.diketopiperazine            0.46    100  LOSS
+  agg.anchor_zone                  0.39     60  ASSEMBLY
+  side.aspartimide                 0.37     54  PURITY
+  side.disulfide                   0.34     27  PURITY
+  side.pyroglutamate               0.16     80  CAP
+  side.oxidation                   0.15      1  STABILITY
+  stability.deamidation_cterm      0.07     14  STABILITY
+
+PRIOR vs MEASURED
+--------------------------------------------------------------------------
+  Spearman rho = +0.42 over 13 weighted rules.
+
+  Largest disagreements, by percentile of prior vs of weight:
+    side.pyroglutamate           prior  80  weight  0.16  prior too HIGH
+    agg.sheet_propensity_window  prior  41  weight  1.33  prior too LOW
+    agg.hydrophobic_window       prior  60  weight  2.19  prior too LOW
+    side.diketopiperazine        prior 100  weight  0.46  prior too HIGH
+  A prior that over-rates a rule is either a mechanism that does not
+  reach this outcome measure, or a measurement that cannot see it. Check
+  which before changing either number.
 ```
 
 **Look at `side.diketopiperazine`.** Consequence `LOSS` — it cleaves the peptide off the resin

@@ -246,7 +246,7 @@ The `gap` column, on the demo file:
 
 ## 4. How it was validated (3 min) — your strongest card
 
-> "Five rounds. Three on sources the skill had not been built from, and two on the skill's own
+> "Six rounds. Three on sources the skill had not been built from, and three on the skill's own
 > claims and code. Every one found real defects, which were then fixed."
 
 | Round | What was tested | What it found |
@@ -336,11 +336,11 @@ you do not have to narrate every row.]**
 > rather than the chemistry — that's the method, and it's where the value is.
 
 **"Did you validate it?"**
-> Five rounds, documented including their flaws -- three against sources the skill was not
+> Six rounds, documented including their flaws -- three against sources the skill was not
 > built from, two against its own claims and its own code. Point at
 > `references/validation.md`. Round 4 re-read every citation and found two wrong section
 > numbers and one claim with no support behind it; Round 5 refuted an objection I had raised
-> myself. And `scripts/test_mutations.py` tests the tests: it disables each of nine guards in
+> myself. And `scripts/test_mutations.py` tests the tests: it disables each of twelve guards in
 > turn and requires the suite to fail.
 
 **"MEDIUM below base rate — isn't that a bug?"**
@@ -425,6 +425,6 @@ you do not have to narrate every row.]**
 > tiers by **0.108 AUC held-out**, and it holds inside a single-length cohort, so it is not the
 > cohort.
 >
-> It was tested five times — three on sources it wasn't built from, two on its own claims and
+> It was tested six times — three on sources it wasn't built from, three on its own claims and
 > code. Each round found defects in it. They're all written down, including where the tests
 > themselves were weak."

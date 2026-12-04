@@ -1,10 +1,10 @@
 # How this skill was tested
 
-Five rounds of adversarial testing, each of which found real defects that were then fixed.
-Rounds 1-3 tested the skill against sources it had not been built from. Rounds 4 and 5 turned
-it on the skill itself: Round 4 re-read every citation against the page it names, and Round 5
-tested the weighting mechanism, including an objection I had raised myself and then had to
-withdraw. This file records what was done, what was found, and — importantly — where the
+Six rounds of adversarial testing, each of which found real defects that were then fixed.
+Rounds 1-3 tested the skill against sources it had not been built from. Rounds 4-6 turned it on
+the skill itself: Round 4 re-read every citation against the page it names, Round 5 tested the
+weighting mechanism including an objection I had raised myself and then had to withdraw, and
+Round 6 tested the 1-100 impact prior against three controls built to beat it by accident. This file records what was done, what was found, and — importantly — where the
 tests were weak.
 
 Nothing here is a claim that the skill is correct. It is a record of what it has survived.
@@ -380,3 +380,63 @@ Calibration measures its own severity tiers rather than assuming them. On a labe
 That MEDIUM sits below the base rate is why the default listing floor is HIGH, and why the
 output says so instead of quietly flagging 90% of sequences. Run
 `--label-column` on your own data before trusting any tier.
+
+---
+
+## Round 6 — The impact prior, tested against controls designed to beat it
+
+**Source of the test:** the request to put a 1–100 weight on every factor in the catalogue.
+The obvious objection is that this is a hardcoded effect size wearing a different hat, so the
+round was run before anything shipped, on the 1771-peptide MS1 crude-purity set.
+
+**The design under test.** `impact prior = consequence rank × severity ceiling`, rescaled to
+1–100. Both inputs already existed and both carry citations; nothing is fitted. Nineteen rules
+resolve to nine distinct values.
+
+| Ranker | AUC, all rows | AUC inside length == 15 |
+|---|---|---|
+| Worst severity tier — what it replaces | 0.5975 | — |
+| **Impact prior** | **0.6896** | **0.6526** |
+| Count control: every weight = 1 | 0.6516 | 0.6045 |
+| Derived weights (use the labels) | 0.7057 | 0.6785 |
+
+**Four controls, because a score that sums over fired rules can succeed for the wrong reason.**
+
+1. **Against what it replaces.** +0.092 AUC over the mechanism-assigned severity tiers.
+2. **Count control.** Setting every weight to 1 scores 0.6516, so a third of the apparent
+   performance is just "how many rules fired". The prior beats counting by +0.038, so the
+   values themselves carry information.
+3. **Permutation test.** Reshuffling the same nineteen values across the rules 2000 times:
+   median 0.6411, 95th percentile 0.6803, max 0.7038, and **29 of 2000 matched or beat the
+   real assignment (p = 0.0145)**. Three formulas were tried before this one, so the honest
+   adjusted figure is p ≈ 0.044. It holds, but it is not p < 0.001 and should not be quoted
+   as though it were.
+4. **Cohort check.** This is the control that killed chain length as a feature — 0.639
+   overall, **0.500** inside the single length holding 87% of the failures. The prior holds at
+   0.6526 in that stratum against the count control's 0.6045, so it is not a sub-library
+   indicator.
+
+**What the round rejected.** A third input — "does the catalogue document a mitigation?" —
+scored *worse* (0.6849). It was also the only input that was my own judgement rather than
+something a source states. Dropped on both grounds. Recorded here because the version that
+shipped is the second-best of three candidates on one axis and the best on the axis that
+matters, and picking the best of three on a test set is itself a selection effect.
+
+**What the round found in the shipped result.** Spearman ρ between prior and derived weight is
+**+0.42** over 13 weighted rules — a positive but loose relationship, which is the correct
+shape. The two rules the prior most over-rates are `side.pyroglutamate` (prior 80, weight 0.16)
+and `side.diketopiperazine` (prior 100, weight 0.46), both `CAP`/`LOSS` class. That is the
+survivorship effect from Round 5 reappearing as a measured disagreement rather than an
+argument, and the scan prints it.
+
+**Where this round was weak.**
+
+- One dataset, one outcome measure, one laboratory. Every number above inherits whatever is
+  wrong with an MS1 abundance ratio as a definition of synthesis success.
+- The severity ceilings were read off the rules by probing 8000 random sequences. A severity a
+  rule can emit only on input the probe never generated would be missed. `test_scan.py` re-runs
+  that probe and fails on drift, which catches later changes but not a gap present from the
+  start.
+- The prior is ordinal information dressed as a 1–100 scale. Nine distinct values across
+  nineteen rules is honest resolution; the scale implies a hundred. Anyone reading 54 versus 60
+  as a meaningful difference is reading more than is there.

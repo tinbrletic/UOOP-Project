@@ -200,6 +200,19 @@ Separate them, because they have different evidence and different failure modes:
   input or the measurement is suspect.
 - **Weight** — on this dataset and this outcome measure, how much does it move the label?
   Derived, never assumed. `--derive-weights` computes it; nothing is shipped.
+- **Impact prior** — a 1–100 number for the common case where there is no labelled data at
+  all. It is **computed**, not chosen: `consequence rank × severity ceiling`, rescaled. No
+  per-factor constant is fitted to an outcome. It is **not** an effect size and must never be
+  reported as one. Measured on 1771 labelled peptides it ranks outcome at **AUC 0.690**
+  against **0.598** for the mechanism-assigned severity tiers it replaces, beats a
+  count-everything control at 0.652, survives the single-length cohort check at 0.653, and
+  stays **below** the 0.706 of weights derived from the labels. Shuffling the same values
+  across rules 2000 times, 29 beat the real assignment (p = 0.0145).
+
+When a derived weight and the prior both exist, report **both**. Where they disagree the prior
+is the side to doubt, and the disagreement is a finding: on the reference set the two rules the
+prior most over-rates are both `LOSS`/`CAP` class, which is the survivorship effect below
+showing up as a number rather than an argument.
 
 **The survivorship trap, and it is the important one.** A crude-purity or MS-abundance label
 cannot see a chain that was never completed — a peptide destroyed by DKP is *absent from the

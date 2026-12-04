@@ -307,6 +307,96 @@ def main():
     check('every consequence class has an order',
           set(_SP.RULE_CONSEQUENCE.values()) <= set(_SP.CONSEQUENCE_ORDER))
 
+    # ---- impact prior (1-100) -------------------------------------------
+    # The prior is computed from the consequence class and the severity
+    # ceiling. The ceiling is the ONLY hardcoded input, and it is a property
+    # of each rule's own code -- so if a rule starts emitting a worse severity
+    # than declared, the prior silently goes stale. Probe the rules and
+    # require the declaration to match what they actually emit.
+    import random as _rnd
+    _rnd.seed(0)
+    _AA = 'ACDEFGHIKLMNPQRSTVWY'
+    probe = [''.join(_rnd.choice(_AA) for _ in range(_rnd.randint(2, 40)))
+             for _ in range(8000)]
+    probe += [sq for sq, _ in _SP.SELFTEST]
+    observed = {}
+    for sq in probe:
+        if not sq:
+            continue
+        try:
+            _, fs = _SP.scan_sequence(sq)
+        except Exception:
+            continue
+        for f in fs:
+            observed[f.rule] = max(observed.get(f.rule, 0),
+                                   _SP.SEV_ORDER[f.severity])
+    drift = sorted(r for r, seen in observed.items()
+                   if r in _SP.RULE_SEVERITY_CEILING
+                   and _SP.SEV_ORDER[_SP.RULE_SEVERITY_CEILING[r]] != seen)
+    check('declared severity ceiling matches what each rule emits',
+          not drift,
+          'drifted: %r' % [(r, _SP.RULE_SEVERITY_CEILING[r]) for r in drift])
+
+    priors = _SP.IMPACT_PRIOR
+    check('every non-artifact rule has an impact prior',
+          not sorted(r for r in _SP.RULE_CATEGORY
+                     if _SP.rule_consequence(r) != 'ARTIFACT'
+                     and r not in priors),
+          'missing: %r' % sorted(r for r in _SP.RULE_CATEGORY
+                                 if _SP.rule_consequence(r) != 'ARTIFACT'
+                                 and r not in priors))
+    check('ARTIFACT rules carry no prior, being off the damage scale',
+          not [r for r in priors if _SP.rule_consequence(r) == 'ARTIFACT'])
+    check('every prior is within 1-100',
+          all(1 <= v <= 100 for v in priors.values()),
+          'out of range: %r' % [kv for kv in priors.items()
+                                if not 1 <= kv[1] <= 100])
+    check('the prior does not collapse to the consequence class alone',
+          len(set(priors.values())) > len(set(
+              _SP.rule_consequence(r) for r in priors)),
+          '%d distinct priors vs %d consequence classes'
+          % (len(set(priors.values())),
+             len(set(_SP.rule_consequence(r) for r in priors))))
+    check('the worst consequence class carries the top prior',
+          max(priors, key=lambda r: priors[r]) and
+          _SP.rule_consequence(max(priors, key=lambda r: priors[r])) == 'LOSS')
+
+    rc, out, err = run([FASTA, '--format', 'json'])
+    try:
+        doc3 = _json.loads(out)
+        check('json states the prior is not a measured effect size',
+              doc3['impact_prior']['is_measured_effect_size'] is False)
+        check('json publishes the prior formula',
+              bool(doc3['impact_prior']['formula']))
+        check('json carries the prior on each finding',
+              all('impact_prior' in f
+                  for r in doc3['results'] for f in r['findings']))
+    except ValueError as exc:
+        check('json parses for the impact-prior check', False, str(exc))
+
+    rc, out, err = run([FASTA])
+    check('the scan says the prior is not a measured effect size',
+          'NOT a measured effect size' in out)
+
+    # The catalogue publishes the whole prior table by hand, in a 9800-word
+    # document. Hand-written tables drift from code; this makes that a test
+    # failure instead of a reader's problem.
+    import re as _re
+    cat = os.path.join(ROOT, 'references', 'factor-catalogue.md')
+    if os.path.exists(cat):
+        txt = io.open(cat, encoding='utf-8').read()
+        rows = _re.findall(
+            r'^\| `([a-z]+\.[a-z_]+)` \| \*{0,2}(\d+)\*{0,2} \| ([A-Z]+) \| ([A-Z]+) \|$',
+            txt, _re.M)
+        wrong = [r[0] for r in rows
+                 if int(r[1]) != _SP.impact_prior(r[0])
+                 or r[2] != _SP.rule_consequence(r[0])
+                 or r[3] != _SP.RULE_SEVERITY_CEILING.get(r[0])]
+        absent = sorted(set(_SP.IMPACT_PRIOR) - set(r[0] for r in rows))
+        check('the catalogue prior table matches the code',
+              rows and not wrong and not absent,
+              'rows=%d wrong=%r missing=%r' % (len(rows), wrong, absent))
+
     print()
     if _fails:
         print('FAILED %d of the checks above: %s' % (len(_fails), ', '.join(_fails)))
