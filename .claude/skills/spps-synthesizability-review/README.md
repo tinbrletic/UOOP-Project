@@ -175,7 +175,7 @@ none and says so. A plausible-looking reference to an unchecked claim is worse t
 admitted gap — one claim in this catalogue was demoted to `[uncited]` precisely because the
 page it was attributed to turned out to say something narrower.
 
-**The tests are themselves tested.** `test_mutations.py` disables each of twelve guards in a
+**The tests are themselves tested.** `test_mutations.py` disables each of fifteen guards in a
 copy of the scanner and requires the named check to fail. A suite that has never failed has
 not been tested — and this caught a real near-miss, where a mutation silently failed to apply
 and so looked exactly like a test that caught nothing. The same reasoning applies to the

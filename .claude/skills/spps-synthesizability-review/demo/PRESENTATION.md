@@ -266,7 +266,7 @@ you do not have to narrate every row.]**
 
 **The part worth a sentence of its own:**
 
-> "The tests are themselves tested. `test_mutations.py` disables each of **nine** guards in a
+> "The tests are themselves tested. `test_mutations.py` disables each of **fifteen** guards in a
 > copy of the scanner and requires the named check to fail. A suite that has never failed has
 > not been tested. And it caught a real near-miss: one mutation silently failed to match the
 > code, which looks exactly like a test that caught nothing — so every mutation now asserts it
@@ -344,7 +344,7 @@ you do not have to narrate every row.]**
 > built from, two against its own claims and its own code. Point at
 > `references/validation.md`. Round 4 re-read every citation and found two wrong section
 > numbers and one claim with no support behind it; Round 5 refuted an objection I had raised
-> myself. And `scripts/test_mutations.py` tests the tests: it disables each of twelve guards in
+> myself. And `scripts/test_mutations.py` tests the tests: it disables each of fifteen guards in
 > turn and requires the suite to fail.
 
 **"MEDIUM below base rate — isn't that a bug?"**

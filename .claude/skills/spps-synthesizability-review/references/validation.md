@@ -309,8 +309,8 @@ was wrong — the patch string did not match the real code, so nothing had been 
 mutation that silently fails to apply looks exactly like a test that caught nothing.
 
 That near-miss is why the mutations are no longer ad-hoc. `scripts/test_mutations.py` now
-ships with the skill, covers **eight** guards across both this round and the chemistry round,
-and **asserts that each patch applied** before running the suite — a mutation whose target
+ships with the skill, covered **eight** guards across this round and the chemistry round
+(**fifteen** as of Round 6), and **asserts that each patch applied** before running the suite — a mutation whose target
 text is missing or ambiguous is reported as an uncovered guard, not a pass. It also requires
 the scanner to be byte-identical after the run.
 
@@ -400,7 +400,8 @@ resolve to nine distinct values.
 | Count control: every weight = 1 | 0.6516 | 0.6045 |
 | Derived weights (use the labels) | 0.7057 | 0.6785 |
 
-**Four controls, because a score that sums over fired rules can succeed for the wrong reason.**
+**Three controls, plus the baseline it replaces** — because a score that sums over
+fired rules can succeed for the wrong reason.
 
 1. **Against what it replaces.** +0.092 AUC over the mechanism-assigned severity tiers.
 2. **Count control.** Setting every weight to 1 scores 0.6516, so a third of the apparent
