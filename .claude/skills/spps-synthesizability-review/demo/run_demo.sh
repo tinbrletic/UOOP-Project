@@ -67,15 +67,25 @@ wait_
 # ─────────────────────────────── 2
 head2 "MODE 2 — Screen sequences for liabilities" "Eleven sequences chosen to exercise each rule family."
 cmd "python3 $SCAN demo/example.fasta"
-"$PY" "$SCAN" demo/example.fasta 2>&1 | sed -n '1,33p'
+"$PY" "$SCAN" demo/example.fasta 2>&1 | sed -n '1,38p'
 say "Three groups, because they answer DIFFERENT questions:"
 say "  assembly difficulty  = will the chain build at all"
 say "  cumulative yield     = length; a separate mechanism, kept apart"
 say "  process liabilities  = discrete side reactions, each with a fix"
 wait_
 
+say "Same command, further down its output:"
+"$PY" "$SCAN" demo/example.fasta 2>&1 | sed -n '/WORST CONSEQUENCE/,/--derive-weights/p'
+say "The class comes from the MECHANISM, not from any data: DKP cleaves the"
+say "chain off the resin -> LOSS; aspartimide leaves a by-product beside the"
+say "target -> PURITY. This half of the weighting needs no dataset at all."
+say "Then read the line under the block: one sequence fires only BELOW the"
+say "floor and is counted separately. That is the gate working - without it"
+say "one LOW finding promoted a benign control to CAP. It did, for an hour."
+wait_
+
 cmd "python3 $SCAN demo/example.fasta --top 2"
-"$PY" "$SCAN" demo/example.fasta --top 2 2>&1 | sed -n '/WORST/,$p' | head -22
+"$PY" "$SCAN" demo/example.fasta --top 2 2>&1 | sed -n '/WORST 2 SEQUENCES/,$p' | head -24
 say "Positions and mechanisms, worst first — not a score."
 wait_
 

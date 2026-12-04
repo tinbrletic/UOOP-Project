@@ -1,8 +1,11 @@
 # How this skill was tested
 
-Three rounds of adversarial testing, each on a source the skill had not been built from, each
-of which found real defects that were then fixed. This file records what was done, what was
-found, and — importantly — where the tests were weak.
+Five rounds of adversarial testing, each of which found real defects that were then fixed.
+Rounds 1-3 tested the skill against sources it had not been built from. Rounds 4 and 5 turned
+it on the skill itself: Round 4 re-read every citation against the page it names, and Round 5
+tested the weighting mechanism, including an objection I had raised myself and then had to
+withdraw. This file records what was done, what was found, and — importantly — where the
+tests were weak.
 
 Nothing here is a claim that the skill is correct. It is a record of what it has survived.
 

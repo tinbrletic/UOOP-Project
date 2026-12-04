@@ -52,7 +52,7 @@ sources critically, plus an instrument for checking sequence-level claims.
 
 ## 2. What it is (60 s)
 
-Four things an agent gets:
+Six things an agent gets:
 
 - **A domain primer.** How SPPS works, and why failures are mostly loss of solvation rather
   than unreactive bonds.
@@ -61,6 +61,11 @@ Four things an agent gets:
 - **A workflow** that puts the outcome definition *first*, before reading for conclusions.
 - **A catalogue** of known factors with mechanisms, the vocabulary sources use, and page
   citations where they could be verified.
+- **A strategy split.** Which factors are specific to Fmoc, to Boc, or neither — and
+  `--chemistry` to narrow the rule set, which reports what it withheld.
+- **Weighting, in two parts that are never collapsed.** *Consequence* (if this fires, how bad
+  is it?) is mechanistic and cited. *Weight* (how much does it move your label?) is derived
+  from the user's own data; none ships.
 
 > "The one line worth remembering: **a claim is only as transferable as its weakest axis.** A
 > sequence rule validated on one instrument under one protocol is a claim about that protocol
@@ -96,6 +101,16 @@ Four things an agent gets:
 > because they answer different questions: will the chain assemble at all; cumulative yield
 > loss from length, which is a *separate* mechanism; and discrete side reactions, each with a
 > known fix."
+
+**Point at the consequence block while it is on screen** — it is the half of the weighting
+that needs no data, and it appears in every scan:
+
+> "That block ranks how bad the outcome is *if* the mechanism fires. Diketopiperazine cleaves
+> the chain off the resin, so `LOSS` — no product at all. Aspartimide leaves a by-product next
+> to the target, so `PURITY`. It is ordinal, it cites pages, and it needs no dataset. Note it
+> says **HIGH and above**: a consequence class carries no confidence of its own, so it is gated
+> on the severity floor. One sequence here fires only below the floor and is counted separately
+> rather than promoted."
 
 **Then volunteer a weakness before anyone asks:**
 
@@ -228,14 +243,24 @@ The `gap` column, on the demo file:
 
 ## 4. How it was validated (3 min) — your strongest card
 
-> "Three rounds, each on a source the skill had not been built from. Each found real defects,
-> which were then fixed."
+> "Five rounds. Three on sources the skill had not been built from, and two on the skill's own
+> claims and code. Every one found real defects, which were then fixed."
 
-| Round | Source | What it found |
+| Round | What was tested | What it found |
 |---|---|---|
 | 1 | Houben-Weyl E22a–c, ~2500 pages | **16 defects.** Including that the hydrophobic-run rule scored decaalanine zero, and that the racemization list named the wrong residues — the measured data puts **Ser** highest, and Ser wasn't in my list at all |
 | 2 | A public ML codebase, **with a no-skill control** | The skill arm beat the control. Decisive finding: a curve the repo labelled "aggregation" is pure multiplicative yield loss — flat per-step ratio at every cycle |
 | 3 | A 2026 *Nature Chemistry* paper, **full skill vs trimmed skill** | The trimmed arm matched the full one, so I **cut 1,300 words** |
+| 4 | **The catalogue's own citations**, re-read page by page | Two section numbers wrong; one claim demoted to `[uncited]` because the page says something narrower; and two bugs in my own code that the self-test passed |
+| 5 | **The weighting, before building it** | The severity tiers were not even monotone (MEDIUM 0.78× below LOW 0.90×), so the premise held. It also refuted one of **my own** objections: I expected summing correlated rules to double-count badly, and 167 of 171 rule pairs came in below φ 0.3 |
+
+**The part worth a sentence of its own:**
+
+> "The tests are themselves tested. `test_mutations.py` disables each of **nine** guards in a
+> copy of the scanner and requires the named check to fail. A suite that has never failed has
+> not been tested. And it caught a real near-miss: one mutation silently failed to match the
+> code, which looks exactly like a test that caught nothing — so every mutation now asserts it
+> applied before the suite runs."
 
 **The honest framing — use it, it's the point:**
 
@@ -250,6 +275,15 @@ The `gap` column, on the demo file:
 > And `references/validation.md` records where each test was *weak*: my trimmed test file was
 > broken, I leaked three scoring criteria into both arms of Round 2, and two of the three
 > agent-test rounds were n=1. Round 4 records two bugs my own self-test could not catch."
+
+**If you want one more, it is recent and it is the best of them:**
+
+> "Writing the walkthrough for the weighting found a defect I had shipped an hour earlier. The
+> consequence roll-up ignored severity, so one LOW-severity finding promoted a deliberately
+> *benign* control to the second-worst class — and five of seven `LOSS` findings were MEDIUM, a
+> tier I had already measured at 0.78× base rate. The headline read `LOSS 7` while resting on
+> the weakest evidence. It is now gated on the severity floor, `LOSS` 7 to 2, with a test and a
+> ninth mutation so it cannot come back. **Documenting the feature is what caught it.**"
 
 > "That last part is deliberate. The failure mode for work like this is a document that only
 > records its successes."
@@ -296,7 +330,12 @@ The `gap` column, on the demo file:
 > rather than the chemistry — that's the method, and it's where the value is.
 
 **"Did you validate it?"**
-> Three rounds, documented including their flaws. Point at `references/validation.md`.
+> Five rounds, documented including their flaws -- three against sources the skill was not
+> built from, two against its own claims and its own code. Point at
+> `references/validation.md`. Round 4 re-read every citation and found two wrong section
+> numbers and one claim with no support behind it; Round 5 refuted an objection I had raised
+> myself. And `scripts/test_mutations.py` tests the tests: it disables each of nine guards in
+> turn and requires the suite to fail.
 
 **"MEDIUM below base rate — isn't that a bug?"**
 > It's a measurement. Severity comes from mechanism; whether a tier ranks risk on a given
@@ -374,5 +413,12 @@ The `gap` column, on the demo file:
 > cohort, and length drops to **0.500** — no information. Hydrophobicity holds at 0.740. One is
 > chemistry; the other was a sub-library indicator.
 >
-> It was tested three times on sources it wasn't built from. Each round found defects in it.
-> They're all written down, including where the tests themselves were weak."
+> And it weights factors rather than treating them as equals — but in two parts, because they
+> disagree. *Consequence* is mechanistic: chain-off-the-resin outranks a by-product. *Weight*
+> is derived from your data, and none ships. Weighting beats the mechanism-assigned severity
+> tiers by **0.108 AUC held-out**, and it holds inside a single-length cohort, so it is not the
+> cohort.
+>
+> It was tested five times — three on sources it wasn't built from, two on its own claims and
+> code. Each round found defects in it. They're all written down, including where the tests
+> themselves were weak."

@@ -1,4 +1,4 @@
-# Demo — five minutes, three modes
+# Demo — five minutes, four modes plus the strategy filter
 
 Every command below runs from the skill directory with no setup beyond Python 3.8+.
 The outputs shown are **real output, trimmed for length** — not illustrations.
@@ -7,7 +7,7 @@ The outputs shown are **real output, trimmed for length** — not illustrations.
 cd spps-synthesizability-review
 ```
 
-**Prefer it paced and narrated?** `bash demo/run_demo.sh --pause` runs all three modes
+**Prefer it paced and narrated?** `bash demo/run_demo.sh --pause` runs every mode
 live, waiting for Enter between sections. Speaker notes with timings and anticipated
 questions are in [`PRESENTATION.md`](PRESENTATION.md).
 
@@ -197,8 +197,13 @@ This is the mode that matters, and the reason the scanner ships **no hardcoded e
 python3 scripts/scan_peptides.py mydata.csv --label-column outcome
 ```
 
-Any table with a sequence column and an outcome column works. The worked example below uses
-1771 peptides labelled by MS1 crude purity:
+Any table with a sequence column and an outcome column works. Every output block in sections
+3 and 4 below comes from one dataset: 1771 peptides labelled by MS1 crude purity. The command
+lines show the generic form, so the real column name (`target_col`) appears in the output
+rather than the placeholder (`outcome`). To reproduce any of them from this directory,
+substitute `../../../data/raw/peptide_baza.csv` for `mydata.csv` and `target_col` for
+`outcome`; `scripts/verify_docs.py` does exactly that and fails if a documented line has
+drifted from live output.
 
 ```
 n = 1771   outcome column = 'target_col'   value counted as failure = '0'
@@ -291,7 +296,11 @@ wrong. The tool splits it into two questions with different evidence.
 
 ### Consequence — mechanistic, cited, needs no data
 
-Shown in every scan, labelled or not:
+Shown in every scan, labelled or not -- no dataset involved:
+
+```bash
+python3 scripts/scan_peptides.py demo/example.fasta
+```
 
 ```
 WORST CONSEQUENCE IF IT HAPPENS  (HIGH and above; mechanism, not measured impact)

@@ -79,6 +79,9 @@ python3 scripts/test_scan.py
 
 # check the tests: disable each guard in turn and require the suite to fail
 python3 scripts/test_mutations.py
+
+# check the docs: every output block in demo/README.md still matches live output
+python3 scripts/verify_docs.py
 ```
 
 `--help` for all options.
@@ -104,8 +107,9 @@ See [`demo/README.md`](demo/README.md) for the written walkthrough, and
 | `scripts/scan_peptides.py` | The scanner: sequence screening, calibration, self-test |
 | `scripts/test_scan.py` | Interface tests — that every entry point still emits usable output |
 | `scripts/test_mutations.py` | Mutation tests — that removing any guard makes the suite fail |
+| `scripts/verify_docs.py` | Documentation check — that every output block in the walkthrough still matches live output |
 | `demo/README.md` | Five-minute walkthrough with real output |
-| `demo/run_demo.sh` | Paced live demo over all three modes (`--pause` for talks) |
+| `demo/run_demo.sh` | Paced live demo: four modes plus the strategy filter (`--pause` for talks) |
 | `demo/PRESENTATION.md` | Speaker notes, timings, and anticipated questions |
 | `demo/example.fasta` | Eleven sequences exercising each rule family |
 
@@ -145,10 +149,13 @@ none and says so. A plausible-looking reference to an unchecked claim is worse t
 admitted gap — one claim in this catalogue was demoted to `[uncited]` precisely because the
 page it was attributed to turned out to say something narrower.
 
-**The tests are themselves tested.** `test_mutations.py` disables each of eight guards in a
+**The tests are themselves tested.** `test_mutations.py` disables each of nine guards in a
 copy of the scanner and requires the named check to fail. A suite that has never failed has
 not been tested — and this caught a real near-miss, where a mutation silently failed to apply
-and so looked exactly like a test that caught nothing.
+and so looked exactly like a test that caught nothing. The same reasoning applies to the
+documentation: `verify_docs.py` re-runs every command in the walkthrough and fails if a
+documented line has drifted, and it was itself checked by planting a wrong number and
+confirming it was caught.
 
 **Weak results are classified, not dismissed.** A rule showing no signal is *untested*,
 *degenerate*, *invisible to the outcome measure*, or *refuted* — in that order of likelihood.
