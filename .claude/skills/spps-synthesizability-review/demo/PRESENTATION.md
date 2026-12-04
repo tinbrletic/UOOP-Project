@@ -1,6 +1,9 @@
 # Presentation notes
 
-~12 minutes plus questions. Cut marks show what to drop for a 6-minute slot.
+~13.5 minutes plus questions: 1.5 + 1 + 7 + 3 + 1. Taking every `[CUT FOR 6 MIN]` below
+brings it to about **8** -- the mark is older than the two sections that were added since.
+For a hard 6-minute slot, do only section 1, Mode 3, and section 4's table, and close with
+the limits line; for anything shorter, read the one-minute version at the end of this file.
 
 **Before you start — read this, it decides whether the best moment works.**
 
@@ -253,6 +256,9 @@ The `gap` column, on the demo file:
 | 3 | A 2026 *Nature Chemistry* paper, **full skill vs trimmed skill** | The trimmed arm matched the full one, so I **cut 1,300 words** |
 | 4 | **The catalogue's own citations**, re-read page by page | Two section numbers wrong; one claim demoted to `[uncited]` because the page says something narrower; and two bugs in my own code that the self-test passed |
 | 5 | **The weighting, before building it** | The severity tiers were not even monotone (MEDIUM 0.78× below LOW 0.90×), so the premise held. It also refuted one of **my own** objections: I expected summing correlated rules to double-count badly, and 167 of 171 rule pairs came in below φ 0.3 |
+
+**[CUT FOR 6 MIN: show the table and read rounds 1 and 5 only. The table does the work --
+you do not have to narrate every row.]**
 
 **The part worth a sentence of its own:**
 
