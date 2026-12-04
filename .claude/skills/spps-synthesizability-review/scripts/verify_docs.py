@@ -61,21 +61,24 @@ def blocks(lines):
 
 
 def main():
-    if not os.path.exists(DATASET):
-        print('SKIP  no labelled dataset at %s' % DATASET)
-        print('      the blocks in sections 3 and 4 cannot be re-verified here.')
-        return 0
-
+    # The skill is distributed standalone, so the labelled dataset is usually
+    # absent. Skipping the whole check then would mean it does nothing in
+    # exactly the situation someone else runs it in -- so skip only the blocks
+    # that actually need data, and say how many that was.
+    have_data = os.path.exists(DATASET)
     tmp = tempfile.mkdtemp(prefix='verify-docs-')
     subs = [('mydata.csv', DATASET),
             ('--label-column outcome', '--label-column target_col'),
             ('w.json', os.path.join(tmp, 'w.json'))]
 
     lines = io.open(DOC, encoding='utf-8').read().split('\n')
-    cache, bad, checked = {}, 0, 0
+    cache, bad, checked, skipped = {}, 0, 0, 0
 
     for cmd, out, ln in blocks(lines):
         c = cmd.strip()
+        if not have_data and ('mydata.csv' in c or 'w.json' in c):
+            skipped += 1
+            continue
         real = c
         for a, b in subs:
             real = real.replace(a, b)
@@ -100,6 +103,10 @@ def main():
                 print('       documented, not in live output: %r' % l.rstrip()[:84])
 
     print('\n%d command block(s) checked, %d drifted.' % (checked, bad))
+    if skipped:
+        print('%d block(s) skipped: they need a labelled dataset, and none is at'
+              % skipped)
+        print('  %s' % os.path.normpath(DATASET))
     return 1 if bad else 0
 
 
