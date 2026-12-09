@@ -310,7 +310,7 @@ mutation that silently fails to apply looks exactly like a test that caught noth
 
 That near-miss is why the mutations are no longer ad-hoc. `scripts/test_mutations.py` now
 ships with the skill, covered **eight** guards across this round and the chemistry round
-(**fifteen** as of Round 6), and **asserts that each patch applied** before running the suite — a mutation whose target
+(**sixteen** as of the plain-language pass), and **asserts that each patch applied** before running the suite — a mutation whose target
 text is missing or ambiguous is reported as an uncovered guard, not a pass. It also requires
 the scanner to be byte-identical after the run.
 

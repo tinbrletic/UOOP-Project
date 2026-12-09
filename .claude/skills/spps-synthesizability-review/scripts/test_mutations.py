@@ -32,6 +32,12 @@ SUITE = os.path.join(HERE, 'test_scan.py')
 # (label, old, new, the check that must fail)
 MUTATIONS = [
     (
+        'a plain-language label diverges from the catalogue table',
+        """    'agg.length':                  'Too many coupling steps',""",
+        """    'agg.length':                  'Long peptide',""",
+        'the catalogue prior table matches the code',
+    ),
+    (
         'sign clamp removed (inverted lifts become negative weights)',
         """        if lift < 1.0:
             inverted[r] = {'fires': f, 'lift': round(lift, 3),

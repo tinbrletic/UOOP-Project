@@ -265,30 +265,36 @@ about it matter more than its value:
 > calibrated effect size, and not a substitute for measuring. Where a derived weight exists,
 > the scan prints both, and where they disagree the prior is the side to doubt first.
 
-| Rule | Prior | Consequence | Severity ceiling |
-|---|---|---|---|
-| `side.diketopiperazine` | **100** | LOSS | HIGH |
-| `agg.h_stretch` | 80 | ASSEMBLY | CRITICAL |
-| `agg.homopolymer_run` | 80 | ASSEMBLY | CRITICAL |
-| `side.cterm_cys` | 80 | CAP | HIGH |
-| `side.pyroglutamate` | 80 | CAP | HIGH |
-| `agg.anchor_zone` | 60 | ASSEMBLY | HIGH |
-| `agg.beta_branched_run` | 60 | ASSEMBLY | HIGH |
-| `agg.hydrophobic_window` | 60 | ASSEMBLY | HIGH |
-| `agg.length` | 60 | ASSEMBLY | HIGH |
-| `agg.no_disruptor_window` | 60 | ASSEMBLY | HIGH |
-| `side.aspartimide` | 54 | PURITY | CRITICAL |
-| `agg.pseudoproline_site` | 41 | ASSEMBLY | MEDIUM |
-| `agg.sheet_propensity_window` | 41 | ASSEMBLY | MEDIUM |
-| `side.disulfide` | 27 | PURITY | MEDIUM |
-| `side.racemization` | 27 | PURITY | MEDIUM |
-| `stability.deamidation_cterm` | 14 | STABILITY | MEDIUM |
-| `stability.deamidation` | 8 | STABILITY | LOW |
-| `side.arg_lactam` | 1 | ASSEMBLY | INFO |
-| `side.oxidation` | 1 | STABILITY | INFO |
+| What it detects | Rule | Prior | Consequence | Severity ceiling |
+|---|---|---|---|---|
+| Chain cut off the resin | `side.diketopiperazine` | **100** | LOSS | HIGH |
+| Greasy run (I/L/M/V) | `agg.h_stretch` | 80 | ASSEMBLY | CRITICAL |
+| Same residue repeated | `agg.homopolymer_run` | 80 | ASSEMBLY | CRITICAL |
+| Cysteine at the anchored end | `side.cterm_cys` | 80 | CAP | HIGH |
+| Glutamine caps the growing end | `side.pyroglutamate` | 80 | CAP | HIGH |
+| Collapse window above the resin | `agg.anchor_zone` | 60 | ASSEMBLY | HIGH |
+| Bulky run, hindered coupling (I/V/T) | `agg.beta_branched_run` | 60 | ASSEMBLY | HIGH |
+| Water-repelling 5-residue window | `agg.hydrophobic_window` | 60 | ASSEMBLY | HIGH |
+| Too many coupling steps | `agg.length` | 60 | ASSEMBLY | HIGH |
+| No Gly or Pro to break it up | `agg.no_disruptor_window` | 60 | ASSEMBLY | HIGH |
+| Aspartate rearranges under base | `side.aspartimide` | 54 | PURITY | CRITICAL |
+| Ser/Thr/Cys: liability and repair site | `agg.pseudoproline_site` | 41 | ASSEMBLY | MEDIUM |
+| Sheet-forming stretch | `agg.sheet_propensity_window` | 41 | ASSEMBLY | MEDIUM |
+| Several cysteines to pair up | `side.disulfide` | 27 | PURITY | MEDIUM |
+| Residue flips to its mirror image | `side.racemization` | 27 | PURITY | MEDIUM |
+| Asn/Gln near the chain end | `stability.deamidation_cterm` | 14 | STABILITY | MEDIUM |
+| Asn-Gly deamidation hotspot | `stability.deamidation` | 8 | STABILITY | LOW |
+| Arginine missing from the chain | `side.arg_lactam` | 1 | ASSEMBLY | INFO |
+| Air-sensitive residues (Met/Trp/Cys) | `side.oxidation` | 1 | STABILITY | INFO |
 
-`seq.nonstandard` and `seq.empty` carry **no prior**: they report that the *input* is suspect,
-which is not a point on the damage scale.
+`seq.nonstandard` ("unreadable residue letter") and `seq.empty` ("no sequence given") carry
+**no prior**: they report that the *input* is suspect, which is not a point on the damage scale.
+
+> The **"What it detects"** column is a plain-language label, not a definition. Each one
+> paraphrases the message the rule itself emits; the rule's own text and its catalogue
+> section below remain the definition. The labels live in `RULE_PLAIN_NAME` in
+> `scripts/scan_peptides.py`, and `scripts/test_scan.py` fails if this table and that
+> mapping disagree — so the column cannot drift from the code either.
 
 **Does it work?** It was tested the same way everything else here was — on the 1771-peptide
 set, against the thing it replaces and against controls designed to make it look good by

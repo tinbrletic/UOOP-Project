@@ -386,16 +386,28 @@ def main():
     if os.path.exists(cat):
         txt = io.open(cat, encoding='utf-8').read()
         rows = _re.findall(
-            r'^\| `([a-z]+\.[a-z_]+)` \| \*{0,2}(\d+)\*{0,2} \| ([A-Z]+) \| ([A-Z]+) \|$',
+            r'^\| ([^|`]+?) \| `([a-z]+\.[a-z_]+)` \| \*{0,2}(\d+)\*{0,2} '
+            r'\| ([A-Z]+) \| ([A-Z]+) \|$',
             txt, _re.M)
-        wrong = [r[0] for r in rows
-                 if int(r[1]) != _SP.impact_prior(r[0])
-                 or r[2] != _SP.rule_consequence(r[0])
-                 or r[3] != _SP.RULE_SEVERITY_CEILING.get(r[0])]
-        absent = sorted(set(_SP.IMPACT_PRIOR) - set(r[0] for r in rows))
+        wrong = [r[1] for r in rows
+                 if int(r[2]) != _SP.impact_prior(r[1])
+                 or r[3] != _SP.rule_consequence(r[1])
+                 or r[4] != _SP.RULE_SEVERITY_CEILING.get(r[1])
+                 or r[0] != _SP.rule_plain_name(r[1])]
+        absent = sorted(set(_SP.IMPACT_PRIOR) - set(r[1] for r in rows))
         check('the catalogue prior table matches the code',
               rows and not wrong and not absent,
               'rows=%d wrong=%r missing=%r' % (len(rows), wrong, absent))
+
+    # The plain-language column is for readers who do not work in SPPS, so an
+    # empty or duplicated label makes two different mechanisms read as one.
+    noname = sorted(set(_SP.RULE_CONSEQUENCE) - set(_SP.RULE_PLAIN_NAME))
+    names = list(_SP.RULE_PLAIN_NAME.values())
+    dupes = sorted(set(n for n in names if names.count(n) > 1))
+    toolong = sorted(r for r, n in _SP.RULE_PLAIN_NAME.items() if len(n) > 40)
+    check('every rule has a unique, slide-sized plain-language name',
+          not noname and not dupes and not toolong,
+          'missing=%r duplicated=%r over_40_chars=%r' % (noname, dupes, toolong))
 
     # ---- rule provenance ------------------------------------------------
     # Every finding must name where it came from, or a reviewer cannot check

@@ -113,6 +113,45 @@ RULE_CATEGORY = {
     'seq.empty':              'DATA',
 }
 
+# A plain-language name for each rule, for readers who do not work in SPPS.
+#
+# These are LABELS, not definitions: each one paraphrases the message the rule
+# itself emits, and the rule's own text plus its catalogue section remains the
+# definition. They live here rather than only in the catalogue so that the
+# hand-written table in references/factor-catalogue.md can be checked against
+# the code instead of drifting from it -- see test_scan.py.
+#
+# Keep them under about 40 characters: they are written to be read in a table
+# cell or a presentation slide, beside the rule id rather than instead of it.
+RULE_PLAIN_NAME = {
+    'side.diketopiperazine':       'Chain cut off the resin',
+    'agg.h_stretch':               'Greasy run (I/L/M/V)',
+    'agg.homopolymer_run':         'Same residue repeated',
+    'side.cterm_cys':              'Cysteine at the anchored end',
+    'side.pyroglutamate':          'Glutamine caps the growing end',
+    'agg.anchor_zone':             'Collapse window above the resin',
+    'agg.beta_branched_run':       'Bulky run, hindered coupling (I/V/T)',
+    'agg.hydrophobic_window':      'Water-repelling 5-residue window',
+    'agg.length':                  'Too many coupling steps',
+    'agg.no_disruptor_window':     'No Gly or Pro to break it up',
+    'side.aspartimide':            'Aspartate rearranges under base',
+    'agg.pseudoproline_site':      'Ser/Thr/Cys: liability and repair site',
+    'agg.sheet_propensity_window': 'Sheet-forming stretch',
+    'side.disulfide':              'Several cysteines to pair up',
+    'side.racemization':           'Residue flips to its mirror image',
+    'stability.deamidation_cterm': 'Asn/Gln near the chain end',
+    'stability.deamidation':       'Asn-Gly deamidation hotspot',
+    'side.arg_lactam':             'Arginine missing from the chain',
+    'side.oxidation':              'Air-sensitive residues (Met/Trp/Cys)',
+    'seq.nonstandard':             'Unreadable residue letter',
+    'seq.empty':                   'No sequence given',
+}
+
+
+def rule_plain_name(rule):
+    """The plain-language label for a rule, or the rule id if none is set."""
+    return RULE_PLAIN_NAME.get(rule, rule)
+
 # Sequences the literature names as known-difficult, with what makes each one hard.
 # Used by --selftest: when no labelled outcomes exist, the nearest available validity
 # check is whether the rules fire on cases a source already calls failures.
