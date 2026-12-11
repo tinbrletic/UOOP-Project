@@ -14,6 +14,11 @@ Primary chemistry sources are in this folder: `SPPS Tips For Success Handout.pdf
 heuristics) and `Marta de Zotti - materials/HOUBEN WEYL E22A-C.pdf` (the definitive reference;
 §1.2.1.3 of E22a defines "difficult sequences").
 
+[`SPPS-synthesizability-skill-EN.pptx`](SPPS-synthesizability-skill-EN.pptx) is an 11-slide
+standalone talk on the skill, written for a chemistry audience with no background in AI
+agents. (The 36-slide project deck is `Predicting-peptide-synthesizability-EN.pptx`; its
+slides 30–36 cover the same ground far more briefly.)
+
 A working rule engine built from those sources lives in
 `.claude/skills/spps-synthesizability-review/` — run it with:
 
