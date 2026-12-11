@@ -38,6 +38,17 @@ FASTA = os.path.join('demo', 'example.fasta')
 _fails = []
 
 
+def label(args):
+    """Render command args for a check label, with forward slashes on every platform.
+
+    test_mutations.py matches each guard by its label text, so a label built from a
+    path is a label that changes with os.sep -- on Windows the guard named
+    'no line over 100 chars: demo/example.fasta' is emitted as '...demo\\example.fasta'
+    and the harness reports it as uncovered when it in fact ran and passed.
+    """
+    return ' '.join(a.replace(os.sep, '/') for a in args)
+
+
 def run(args):
     p = subprocess.Popen(SCAN + list(args), cwd=ROOT,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -68,7 +79,7 @@ def main():
                  [FASTA, '--top', '2'],
                  [FASTA, '--min-severity', 'MEDIUM']):
         rc, out, err = run(args)
-        check('exits 0: %s' % ' '.join(args), rc == 0,
+        check('exits 0: %s' % label(args), rc == 0,
               'rc=%d; stderr tail: %s' % (rc, err[-200:].strip()))
 
     # --- stdout stays machine-readable under every flag combination -----------------
@@ -152,7 +163,7 @@ def main():
     for args in ([FASTA], [FASTA, '--top', '3'], ['--selftest']):
         rc, out, err = run(args)
         longest = max([len(l) for l in out.splitlines()] or [0])
-        check('no line over 100 chars: %s' % ' '.join(args), longest <= 100,
+        check('no line over 100 chars: %s' % label(args), longest <= 100,
               'longest line is %d chars' % longest)
 
     # --- the self-test does not assert a rule the filter has invalidated -----------
