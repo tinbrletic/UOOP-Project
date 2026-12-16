@@ -1,0 +1,170 @@
+[
+ {
+  "rule": "agg.hydrophobic_window",
+  "cat": "ASSEMBLY",
+  "name": "Water-repelling 5-residue window",
+  "cons": "ASSEMBLY",
+  "prior": 60,
+  "ceil": "HIGH"
+ },
+ {
+  "rule": "agg.h_stretch",
+  "cat": "ASSEMBLY",
+  "name": "Greasy run (I/L/M/V)",
+  "cons": "ASSEMBLY",
+  "prior": 80,
+  "ceil": "CRITICAL"
+ },
+ {
+  "rule": "agg.beta_branched_run",
+  "cat": "ASSEMBLY",
+  "name": "Bulky run, hindered coupling (I/V/T)",
+  "cons": "ASSEMBLY",
+  "prior": 60,
+  "ceil": "HIGH"
+ },
+ {
+  "rule": "agg.homopolymer_run",
+  "cat": "ASSEMBLY",
+  "name": "Same residue repeated",
+  "cons": "ASSEMBLY",
+  "prior": 80,
+  "ceil": "CRITICAL"
+ },
+ {
+  "rule": "agg.no_disruptor_window",
+  "cat": "ASSEMBLY",
+  "name": "No Gly or Pro to break it up",
+  "cons": "ASSEMBLY",
+  "prior": 60,
+  "ceil": "HIGH"
+ },
+ {
+  "rule": "agg.sheet_propensity_window",
+  "cat": "ASSEMBLY",
+  "name": "Sheet-forming stretch",
+  "cons": "ASSEMBLY",
+  "prior": 41,
+  "ceil": "MEDIUM"
+ },
+ {
+  "rule": "agg.anchor_zone",
+  "cat": "ASSEMBLY",
+  "name": "Collapse window above the resin",
+  "cons": "ASSEMBLY",
+  "prior": 60,
+  "ceil": "HIGH"
+ },
+ {
+  "rule": "agg.pseudoproline_site",
+  "cat": "ASSEMBLY",
+  "name": "Ser/Thr/Cys: liability and repair site",
+  "cons": "ASSEMBLY",
+  "prior": 41,
+  "ceil": "MEDIUM"
+ },
+ {
+  "rule": "agg.length",
+  "cat": "YIELD",
+  "name": "Too many coupling steps",
+  "cons": "ASSEMBLY",
+  "prior": 60,
+  "ceil": "HIGH"
+ },
+ {
+  "rule": "side.diketopiperazine",
+  "cat": "PROCESS",
+  "name": "Chain cut off the resin",
+  "cons": "LOSS",
+  "prior": 100,
+  "ceil": "HIGH"
+ },
+ {
+  "rule": "side.aspartimide",
+  "cat": "PROCESS",
+  "name": "Aspartate rearranges under base",
+  "cons": "PURITY",
+  "prior": 54,
+  "ceil": "CRITICAL"
+ },
+ {
+  "rule": "side.pyroglutamate",
+  "cat": "PROCESS",
+  "name": "Glutamine caps the growing end",
+  "cons": "CAP",
+  "prior": 80,
+  "ceil": "HIGH"
+ },
+ {
+  "rule": "side.oxidation",
+  "cat": "PROCESS",
+  "name": "Air-sensitive residues (Met/Trp/Cys)",
+  "cons": "STABILITY",
+  "prior": 1,
+  "ceil": "INFO"
+ },
+ {
+  "rule": "side.racemization",
+  "cat": "PROCESS",
+  "name": "Residue flips to its mirror image",
+  "cons": "PURITY",
+  "prior": 27,
+  "ceil": "MEDIUM"
+ },
+ {
+  "rule": "side.arg_lactam",
+  "cat": "PROCESS",
+  "name": "Arginine missing from the chain",
+  "cons": "ASSEMBLY",
+  "prior": 1,
+  "ceil": "INFO"
+ },
+ {
+  "rule": "side.disulfide",
+  "cat": "PROCESS",
+  "name": "Several cysteines to pair up",
+  "cons": "PURITY",
+  "prior": 27,
+  "ceil": "MEDIUM"
+ },
+ {
+  "rule": "side.cterm_cys",
+  "cat": "PROCESS",
+  "name": "Cysteine at the anchored end",
+  "cons": "CAP",
+  "prior": 80,
+  "ceil": "HIGH"
+ },
+ {
+  "rule": "stability.deamidation",
+  "cat": "PROCESS",
+  "name": "Asn-Gly deamidation hotspot",
+  "cons": "STABILITY",
+  "prior": 8,
+  "ceil": "LOW"
+ },
+ {
+  "rule": "stability.deamidation_cterm",
+  "cat": "PROCESS",
+  "name": "Asn/Gln near the chain end",
+  "cons": "STABILITY",
+  "prior": 14,
+  "ceil": "MEDIUM"
+ },
+ {
+  "rule": "seq.nonstandard",
+  "cat": "DATA",
+  "name": "Unreadable residue letter",
+  "cons": "ARTIFACT",
+  "prior": null,
+  "ceil": null
+ },
+ {
+  "rule": "seq.empty",
+  "cat": "DATA",
+  "name": "No sequence given",
+  "cons": "ARTIFACT",
+  "prior": null,
+  "ceil": null
+ }
+]

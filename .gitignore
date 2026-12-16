@@ -6,6 +6,9 @@
 __pycache__/
 *.py[cod]
 
+# Node dependencies (docs/deck builder)
+node_modules/
+
 # Pipeline cache (auto-regenerated; see CLAUDE.md)
 cache/
 *.parquet
