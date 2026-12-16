@@ -171,12 +171,12 @@ each figure against the files rather than against memory:
 | A draft slide quoted the Round 3 trim as "1,300 words" | Real figures: 3,286 → ~1,950 |
 
 And three **in the deck itself**, found by checking the slides against the dataset
-(600/600 rows, `data/processed/peptide_baza_formatted.csv`):
+(all 1,771 rows of `data/processed/peptide_baza_formatted.csv`):
 
 | Deck said | Data says |
 |---|---|
-| `X5_*` = "position 5 identity", listed as one-hot | **Amino-acid composition counts** — how many times each residue occurs anywhere. Values reach 6, so it cannot be one-hot |
-| `X4_*` = "position 4 identity" | **N-terminal residue, one-hot** (matches residue 1 in 600/600 rows). X4/X5/X8 are *column-block* names, not positions |
+| `X5_*` = "position 5 identity", listed as one-hot | **Amino-acid composition counts** — how many times each residue occurs anywhere. Values reach 9, so it cannot be one-hot |
+| `X4_*` = "position 4 identity" | **N-terminal residue, one-hot** (matches residue 1 in 1,771/1,771 rows). X4/X5/X8 are *column-block* names, not positions |
 | "adding **two** large families of one-hot features" | **Three** families: X4_*, X5_*, X8_* — and only X4_* is one-hot |
 
 All three are corrected in the English deck (slides 8, 9, 22).
