@@ -265,7 +265,7 @@ async function build(outPath) {
     const lw = 7.0;
     const probs = [
       { ic: "FiLayers", c: TEAL, t: "The losses multiply, step by step",
-        d: "A 15-mer is roughly 30 chemical steps — a coupling and a deprotection per residue. At 99% per step you keep 74% of the material; at 95% you keep 21%. Nothing tells you which you are getting while it runs." },
+        d: "A 15-mer is roughly 30 steps — a coupling and a deprotection per residue. At 99% per step, 74% of chains end up as the full, correct peptide; at 95%, only 21%. The rest are near-misses with a residue missing, and nothing tells you which while it runs." },
       { ic: "FiAlertTriangle", c: AMBER, t: "The chain stops cooperating with the solvent",
         d: "From roughly eight residues out from the resin, a growing chain can fold back on itself and aggregate. Reagents stop reaching the chain end, couplings go incomplete, and deletion sequences accumulate. Houben-Weyl calls these difficult sequences." },
       { ic: "FiClock", c: "7A1120", t: "You find out at the end",
@@ -284,9 +284,10 @@ async function build(outPath) {
     // --- stepwise-yield decay, drawn rather than asserted
     const px = 8.22, pw = CW - (px - M);
     card(s, { x: px, y: 1.4, w: pw, h: 3.12, fill: "FFFFFF", line: "DCE4EA", r: 0.1, shadow: false });
-    txt(s, "WHAT STEPWISE YIELD DOES", { x: px + 0.3, y: 1.58, w: pw - 0.6, h: 0.24, fontSize: 9, bold: true, color: DIM, charSpacing: 1 });
+    txt(s, "CHAINS STILL CORRECT, STEP BY STEP", { x: px + 0.3, y: 1.58, w: pw - 0.6, h: 0.24, fontSize: 9, bold: true, color: DIM, charSpacing: 1 });
 
-    const gx = px + 0.72, gy = 2.0, gw = pw - 1.12, gh = 1.92; // plot box
+    // Plot height leaves the x-axis labels clear of the caption below.
+    const gx = px + 0.72, gy = 2.0, gw = pw - 1.12, gh = 1.78; // plot box
     [0, 0.25, 0.5, 0.75, 1].forEach((f) => {
       const y = gy + gh * (1 - f);
       s.addShape("line", { x: gx, y, w: gw, h: 0, line: { color: f === 0 ? "B9C5CF" : "EDF2F5", width: 1 } });
@@ -304,8 +305,8 @@ async function build(outPath) {
     txt(s, "95% per step  →  21%", { x: gx + gw - 2.2, y: gy + gh * 0.86, w: 2.1, h: 0.22, fontSize: 9, bold: true, color: "7A1120", align: "right" });
     txt(s, "0", { x: gx - 0.2, y: gy + gh + 0.04, w: 0.4, h: 0.2, fontSize: 8, color: MUTED, align: "center" });
     txt(s, "30 steps  (a 15-mer)", { x: gx + gw - 1.9, y: gy + gh + 0.04, w: 1.9, h: 0.2, fontSize: 8, color: MUTED, align: "right" });
-    txt(s, "Material remaining against number of steps. Four points of per-step yield is the difference between a synthesis and a failure.", {
-      x: px + 0.3, y: 4.04, w: pw - 0.6, h: 0.4, fontSize: 9.5, italic: true, color: MUTED, lineSpacingMultiple: 1.08,
+    txt(s, "A 4% difference per step becomes a 3.5× difference by the end: 74% against 21%.", {
+      x: px + 0.3, y: 4.1, w: pw - 0.6, h: 0.36, fontSize: 9.5, italic: true, color: MUTED, lineSpacingMultiple: 1.08,
     });
 
     card(s, { x: px, y: 4.68, w: pw, h: 1.78, fill: "FDF4E8", r: 0.1, shadow: false });
@@ -321,7 +322,8 @@ async function build(outPath) {
     s.addNotes(
       "Three things, and the first is arithmetic rather than chemistry. Solid-phase synthesis is stepwise, so yields " +
       "multiply: a fifteen-mer is about thirty steps, and the gap between 99% and 95% per step is the gap between " +
-      "keeping three quarters of your material and keeping a fifth. The second is the real problem: from about eight " +
+      "three quarters of your chains coming out as the correct peptide and a fifth of them. The rest are not lost — " +
+      "they are near-misses with a residue missing, which is what drags crude purity down. The second is the real problem: from about eight " +
       "residues out the chain can aggregate on the resin, reagents stop reaching the chain end, and you get deletion " +
       "sequences. The third is why this is worth predicting at all — you only learn which category you were in once " +
       "the synthesis is over. And it is not a rare event: thirteen per cent of this dataset failed, in a lab that had " +
