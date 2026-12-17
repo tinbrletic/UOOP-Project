@@ -17,12 +17,17 @@
  * not how any slide renders.
  */
 const fs = require("fs");
+const path = require("path");
 const pptxgen = require("pptxgenjs");
+const sharp = require("sharp");
 const { icon } = require("./icons.js");
 const RULES = require("./rules.json");
 const ROC = require("./roc_curve.json");
 
 const APPLY_THEME = process.env.SPPS_APPLY_THEME || "";
+
+// Slide 8's illustration, generated outside this repo; a 4:5 portrait PNG.
+const AGENT_FIGURE = path.join(__dirname, "assets", "agent-skill.png");
 
 // ---------------------------------------------------------------- theme ----
 const THEME = {
@@ -101,6 +106,27 @@ async function iconBadge(slide, o) {
     data: await icon(o.icon, o.fg || "FFFFFF", 256),
     x: o.x + pad, y: o.y + pad, w: d - 2 * pad, h: d - 2 * pad,
   });
+}
+
+/** A PNG fitted inside `box` at its own aspect ratio, centred. Until the file
+ *  exists a dashed frame of the same size holds its place, so the deck builds. */
+async function figure(slide, file, box, altText) {
+  if (!fs.existsSync(file)) {
+    console.warn(`figure not found, placeholder drawn: ${file}`);
+    slide.addShape("rect", {
+      x: box.x, y: box.y, w: box.w, h: box.h,
+      fill: { color: MIST }, line: { color: "B9C5CF", width: 1, dashType: "dash" },
+    });
+    txt(slide, path.relative(__dirname, file).split(path.sep).join("/"), {
+      x: box.x, y: box.y, w: box.w, h: box.h, fontSize: 10, color: MUTED, align: "center", valign: "middle",
+    });
+    return;
+  }
+  const { width, height } = await sharp(file).metadata();
+  if (!width || !height) throw new Error(`cannot read the pixel size of ${file}`);
+  const k = Math.min(box.w / width, box.h / height);
+  const w = width * k, h = height * k;
+  slide.addImage({ path: file, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h, altText });
 }
 
 /** Horizontal track + filled bar, used for the impact-prior ladder. */
@@ -610,39 +636,19 @@ async function build(outPath) {
       x: M, y: 1.26, w: CW, h: 0.3, fontSize: 14, italic: true, color: MUTED,
     });
 
-    // ---------------------------------------------------- the robot, flat ----
-    // Built from rectangles so it reads as a diagram, not clip art.
-    const rX = 1.55, rY = 2.0; // top-left of the figure
-    const BODY = "6E6EB4", HEAD = INDIGO, EYE = "DDE1F6";
-    s.addShape("line", { x: rX + 0.95, y: rY - 0.02, w: 0, h: 0.28, line: { color: BODY, width: 2.5 } });
-    s.addShape("ellipse", { x: rX + 0.85, y: rY - 0.22, w: 0.2, h: 0.2, fill: { color: AMBER }, line: { type: "none" } });
-    // head
-    s.addShape("roundRect", { x: rX + 0.3, y: rY + 0.26, w: 1.3, h: 1.0, rectRadius: 0.22, fill: { color: HEAD }, line: { type: "none" } });
-    s.addShape("ellipse", { x: rX + 0.58, y: rY + 0.62, w: 0.19, h: 0.19, fill: { color: EYE }, line: { type: "none" } });
-    s.addShape("ellipse", { x: rX + 1.13, y: rY + 0.62, w: 0.19, h: 0.19, fill: { color: EYE }, line: { type: "none" } });
-    s.addShape("roundRect", { x: rX + 0.74, y: rY + 0.98, w: 0.42, h: 0.08, rectRadius: 0.04, fill: { color: "9A9ACF" }, line: { type: "none" } });
-    // neck + body
-    s.addShape("rect", { x: rX + 0.82, y: rY + 1.26, w: 0.26, h: 0.14, fill: { color: "9A9ACF" }, line: { type: "none" } });
-    s.addShape("roundRect", { x: rX + 0.14, y: rY + 1.4, w: 1.62, h: 1.34, rectRadius: 0.2, fill: { color: BODY }, line: { type: "none" } });
-    // arms, reaching forward to hold the manual
-    s.addShape("roundRect", { x: rX - 0.12, y: rY + 1.62, w: 0.34, h: 0.9, rectRadius: 0.16, fill: { color: "8484C2" }, line: { type: "none" } });
-    s.addShape("roundRect", { x: rX + 1.68, y: rY + 1.62, w: 0.34, h: 0.9, rectRadius: 0.16, fill: { color: "8484C2" }, line: { type: "none" } });
-    // the manual it is holding
-    s.addShape("roundRect", { x: rX + 0.16, y: rY + 1.98, w: 1.58, h: 1.12, rectRadius: 0.06, fill: { color: TEAL }, line: { color: "15485C", width: 1 } });
-    s.addShape("rect", { x: rX + 0.16, y: rY + 1.98, w: 0.12, h: 1.12, fill: { color: "15485C" }, line: { type: "none" } });
-    txt(s, "SKILL", { x: rX + 0.3, y: rY + 2.12, w: 1.4, h: 0.26, fontSize: 10, bold: true, color: "BFE2EC", charSpacing: 1.2 });
-    [0, 1, 2, 3].forEach((i) => {
-      s.addShape("rect", { x: rX + 0.38, y: rY + 2.48 + i * 0.15, w: i === 3 ? 0.62 : 1.18, h: 0.055, fill: { color: "7FC4D6" }, line: { type: "none" } });
-    });
-    // feet
-    s.addShape("roundRect", { x: rX + 0.3, y: rY + 2.78, w: 0.5, h: 0.22, rectRadius: 0.1, fill: { color: "8484C2" }, line: { type: "none" } });
-    s.addShape("roundRect", { x: rX + 1.1, y: rY + 2.78, w: 0.5, h: 0.22, rectRadius: 0.1, fill: { color: "8484C2" }, line: { type: "none" } });
+    const cx = 4.95, cw = CW - (cx - M), chh = 1.96; // the two cards on the right
 
-    txt(s, "the agent", { x: rX - 0.4, y: rY + 3.14, w: 2.7, h: 0.3, fontSize: 13, bold: true, color: INDIGO, align: "center" });
-    txt(s, "holding the skill", { x: rX - 0.4, y: rY + 3.42, w: 2.7, h: 0.28, fontSize: 12, color: TEAL, align: "center" });
+    // --------------------------------------------------- the agent figure ----
+    // Centred in the column left of the cards; 4:5 portrait, labels beneath.
+    const colW = cx - 0.3 - M;
+    const figW = 2.72, figH = 3.4;
+    const fig = { x: M + (colW - figW) / 2, y: 1.68, w: figW, h: figH };
+    await figure(s, AGENT_FIGURE, fig, "A robot, the agent, holding a manual, the skill");
+    const capY = fig.y + fig.h + 0.06;
+    txt(s, "the agent", { x: M, y: capY, w: colW, h: 0.3, fontSize: 13, bold: true, color: INDIGO, align: "center" });
+    txt(s, "holding the skill", { x: M, y: capY + 0.28, w: colW, h: 0.28, fontSize: 12, color: TEAL, align: "center" });
 
     // ------------------------------------------------------- the two cards ----
-    const cx = 4.95, cw = CW - (cx - M), chh = 1.96;
     card(s, { x: cx, y: 1.68, w: cw, h: chh, fill: "EEEEF7", name: "agentCard" });
     await iconBadge(s, { x: cx + 0.34, y: 1.94, d: 0.6, bg: INDIGO, icon: "FiCpu", name: "agentIcon" });
     txt(s, "THE AI AGENT  =  the new lab member", {
