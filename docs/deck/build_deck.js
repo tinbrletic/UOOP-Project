@@ -913,14 +913,18 @@ async function build(outPath) {
     txt(s, "MEASURED ON THE 1,771 LABELLED PEPTIDES  ·  BASE FAILURE RATE 13.1%", {
       x: tx, y: 1.74, w: tw, h: 0.24, fontSize: 8.5, bold: true, color: DIM, charSpacing: 0.8,
     });
-    const cw5 = [1.9, 0.85, 0.95, 1.1, 1.35];
+    // Columns share out the table's own width, so the last one ends on its right edge.
+    const tableW = tw - 0.6;
+    const colShare = [1.9, 0.85, 0.95, 1.1, 1.35];
+    const shareSum = colShare.reduce((a, b) => a + b, 0);
+    const cw5 = colShare.map((c) => (tableW * c) / shareSum);
     const hd = ["WORST TIER", "ROWS", "FAILED", "FAIL RATE", "VS BASE"];
     let hx = tx;
     hd.forEach((h, i) => {
       txt(s, h, { x: hx, y: 2.06, w: cw5[i], h: 0.24, fontSize: 8.5, bold: true, color: DIM, align: i === 0 ? "left" : "right", charSpacing: 0.6 });
       hx += cw5[i];
     });
-    s.addShape("line", { x: tx, y: 2.32, w: tw - 0.6, h: 0, line: { color: "B9C5CF", width: 1 } });
+    s.addShape("line", { x: tx, y: 2.32, w: tableW, h: 0, line: { color: "B9C5CF", width: 1 } });
     const tiers = [
       { t: "CRITICAL", n: 73, f: 15, r: "0.205", v: "1.57×", c: "7A1120", bad: false },
       { t: "HIGH", n: 851, f: 140, r: "0.165", v: "1.26×", c: "B23A1E", bad: false },
@@ -930,7 +934,7 @@ async function build(outPath) {
     ];
     tiers.forEach((t, i) => {
       const y = 2.42 + i * 0.52;
-      if (i % 2 === 0) s.addShape("rect", { x: tx - 0.1, y, w: tw - 0.4, h: 0.52, fill: { color: "F6F9FA" }, line: { type: "none" } });
+      if (i % 2 === 0) s.addShape("rect", { x: tx - 0.1, y, w: tableW + 0.2, h: 0.52, fill: { color: "F6F9FA" }, line: { type: "none" } });
       s.addShape("roundRect", { x: tx, y: y + 0.13, w: 0.14, h: 0.26, rectRadius: 0.07, fill: { color: t.c }, line: { type: "none" } });
       txt(s, t.t, { x: tx + 0.26, y, w: cw5[0] - 0.26, h: 0.52, fontSize: 11.5, bold: true, color: INK, valign: "middle" });
       let cx2 = tx + cw5[0];
@@ -941,7 +945,7 @@ async function build(outPath) {
       txt(s, t.v, { x: cx2, y, w: cw5[4], h: 0.52, fontSize: 12.5, bold: true, color: t.bad ? "A3471F" : INK, align: "right", valign: "middle" });
     });
     const yb = 2.42 + 5 * 0.52;
-    s.addShape("line", { x: tx, y: yb, w: tw - 0.6, h: 0, line: { color: "D3DCE3", width: 1 } });
+    s.addShape("line", { x: tx, y: yb, w: tableW, h: 0, line: { color: "D3DCE3", width: 1 } });
     txt(s, "all rows", { x: tx + 0.26, y: yb, w: cw5[0] - 0.26, h: 0.44, fontSize: 11, italic: true, color: MUTED, valign: "middle" });
     let cx3 = tx + cw5[0];
     ["1,771", "232", "0.131"].forEach((v, j) => {
@@ -949,11 +953,11 @@ async function build(outPath) {
       cx3 += cw5[j + 1];
     });
 
-    card(s, { x: tx, y: 5.62, w: tw - 0.6, h: 0.96, fill: "E7F0F3", r: 0.1, shadow: false });
+    card(s, { x: tx, y: 5.62, w: tableW, h: 0.96, fill: "E7F0F3", r: 0.1, shadow: false });
     txt(s, [
       { text: "This is the skill measuring its own assumption and reporting that it failed. ", options: { bold: true, color: TEAL } },
       { text: "Running --label-column on your data prints this same table for your assay, which is the point: the tiers were never calibrated, so they should not be trusted until they are.", options: { color: "2F4A58" } },
-    ], { x: tx + 0.3, y: 5.62, w: tw - 1.2, h: 0.96, fontSize: 11, valign: "middle", lineSpacingMultiple: 1.1 });
+    ], { x: tx + 0.3, y: 5.62, w: tableW - 0.6, h: 0.96, fontSize: 11, valign: "middle", lineSpacingMultiple: 1.1 });
 
     s.addNotes(
       "First of four. The severity tier is the one everybody writes first and nobody checks: it is assigned from how " +
@@ -1371,7 +1375,9 @@ async function build(outPath) {
       { t: "Severity tiers", k: "what the skill replaced", v: 0.598, c: "C2CCD4" },
       { t: "PepFuNN synthesis rules", k: "count of rules failed", v: 0.545, c: "D6DEE4" },
     ];
-    const bx = M + 3.35, bw = lw - 4.05, rowH = 0.46;
+    // The value column ends on the table's right edge, where the highlight band does.
+    const valW = 0.6, vx = M + lw - valW;
+    const bx = M + 3.35, bw = vx - 0.1 - bx, rowH = 0.46;
     rows.forEach((r, i) => {
       const y = 1.66 + i * rowH;
       if (r.ours) {
@@ -1382,7 +1388,7 @@ async function build(outPath) {
       txt(s, r.k, { x: M, y: y + 0.24, w: 3.3, h: 0.2, fontSize: 8.5, color: MUTED });
       s.addShape("roundRect", { x: bx, y: y + 0.11, w: bw, h: 0.24, rectRadius: 0.12, fill: { color: TRACK }, line: { type: "none" } });
       s.addShape("roundRect", { x: bx, y: y + 0.11, w: Math.max(0.24, bw * ((r.v - 0.5) / 0.32)), h: 0.24, rectRadius: 0.12, fill: { color: r.c }, line: { type: "none" } });
-      txt(s, r.v.toFixed(3), { x: bx + bw + 0.1, y: y + 0.06, w: 0.76, h: 0.34, fontSize: 11.5, bold: true, color: r.c, valign: "middle", fontFace: "Cambria" });
+      txt(s, r.v.toFixed(3), { x: vx, y: y + 0.06, w: valW, h: 0.34, fontSize: 11.5, bold: true, color: r.c, valign: "middle", fontFace: "Cambria" });
     });
     txt(s, "0.50 = chance", { x: bx, y: 1.66 + 10 * rowH, w: 1.4, h: 0.22, fontSize: 8.5, color: MUTED });
 
